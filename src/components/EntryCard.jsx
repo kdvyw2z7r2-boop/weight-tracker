@@ -70,7 +70,7 @@ function EntryCard({
       <div className="flex items-end justify-between pr-28">
         <div>
           <p className="text-[13px] font-medium capitalize text-text-secondary">{dateLabel}</p>
-          <p className="mt-1 whitespace-nowrap text-[28px] font-light leading-tight tracking-[-0.03em] tabular-nums text-text-primary">
+          <p className="mt-1 whitespace-nowrap text-[28px] font-bold leading-tight tracking-[-0.03em] tabular-nums text-text-primary">
             {formatWeight(entry.weight)}{"\u00A0"}<span className="text-[15px] font-medium tracking-normal text-text-secondary">{unit}</span>
           </p>
         </div>

@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import GlassCard from '../components/ui/GlassCard'
 import ProgressRing from '../components/ProgressRing'
 import WeightChart from '../components/WeightChart'
+import NextWeighInCard from '../components/NextWeighInCard'
 import WeeklyReviewCard from '../components/review/WeeklyReviewCard'
 import useAnimatedNumber from '../hooks/useAnimatedNumber'
 import { getChallengeEntries, resolveChallengeStart } from '../utils/challenge'
@@ -14,7 +15,7 @@ import {
 import { computeWeightPlan, resolvePlanAnchor } from '../utils/weightPlan'
 import { formatPace, formatWeight, formatWeightWithUnit } from '../utils/format'
 
-function DashboardScreen({ entries, settings, movingAverage, onEditPlan, reviewData = null }) {
+function DashboardScreen({ entries, settings, movingAverage, onAdd, onEditPlan, reviewData = null }) {
   const latest = entries[0]
   const previous = entries[1]
   const delta = latest && previous ? latest.weight - previous.weight : null
@@ -63,13 +64,13 @@ function DashboardScreen({ entries, settings, movingAverage, onEditPlan, reviewD
   return (
     <section className="space-y-3">
       <header className="animate-fade-up">
-        <h1 className="text-[28px] font-bold leading-tight tracking-[-0.02em] text-text-primary">Mon poids</h1>
-        <p className="mt-0.5 text-[13px] font-medium capitalize text-text-secondary">{formatDateLong()}</p>
+        <h1 className="screen-title">Mon poids</h1>
+        <p className="screen-subtitle first-letter:uppercase">{formatDateLong()}</p>
       </header>
 
       <GlassCard className="animate-scale-in animate-stagger-1 p-5">
         <p className="text-[13px] font-semibold text-text-secondary">Poids du jour</p>
-        <p className="hero-weight mt-1.5 text-text-primary" style={{ fontSize: 60 }}>
+        <p className="hero-weight mt-1.5 text-text-primary" style={{ fontSize: 56 }}>
           {displayWeight}
           {latest ? <span className="ml-1.5 text-[18px] font-medium tracking-normal text-text-secondary">{settings.unit}</span> : null}
         </p>
@@ -79,6 +80,8 @@ function DashboardScreen({ entries, settings, movingAverage, onEditPlan, reviewD
           </div>
         ) : null}
       </GlassCard>
+
+      <NextWeighInCard entries={entries} settings={settings} onAdd={onAdd} className="animate-fade-up animate-stagger-1" />
 
       {/* Bilan hebdo */}
       {latest && reviewData ? <WeeklyReviewCard entries={entries} settings={settings} {...reviewData} /> : null}
@@ -126,9 +129,9 @@ function DashboardScreen({ entries, settings, movingAverage, onEditPlan, reviewD
           />
 
           <GlassCard className="animate-fade-up animate-stagger-3 p-5">
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <p className="text-[15px] font-semibold text-text-primary">Évolution du poids</p>
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="text-[17px] font-bold tracking-[-0.01em] text-text-primary">Évolution</h2>
                 {settings.challengeStartDate ? (
                   <p className="mt-0.5 text-[12px] text-text-secondary">
                     Depuis le {formatDateShort(settings.challengeStartDate)}
@@ -136,14 +139,14 @@ function DashboardScreen({ entries, settings, movingAverage, onEditPlan, reviewD
                 ) : null}
               </div>
               {weightPlan ? (
-                <p className="text-[13px] font-medium text-plan">
-                  {formatPace(weightPlan.weeklyPace, settings.unit)}
+                <p className="text-[13px] font-semibold tabular-nums text-text-secondary">
+                  Plan {formatPace(weightPlan.weeklyPace, settings.unit)}
                 </p>
               ) : (
                 <button
                   type="button"
                   onClick={onEditPlan}
-                  className="press-button min-h-11 px-2 text-[13px] font-medium text-accent-text"
+                  className="press-button -my-2 min-h-11 px-2 text-[15px] font-semibold text-accent-text"
                 >
                   Définir un plan
                 </button>
@@ -156,22 +159,6 @@ function DashboardScreen({ entries, settings, movingAverage, onEditPlan, reviewD
               unit={settings.unit}
               plan={weightPlan}
             />
-            <ul className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[12px] text-text-secondary" aria-label="Légende du graphique">
-              <li className="flex items-center gap-1.5">
-                <span className="h-0.5 w-4 rounded-full bg-weight" aria-hidden="true" />
-                Poids
-              </li>
-              <li className="flex items-center gap-1.5">
-                <span className="h-0.5 w-4 rounded-full bg-avg" aria-hidden="true" />
-                Moyenne 7 j
-              </li>
-              {weightPlan ? (
-                <li className="flex items-center gap-1.5">
-                  <span className="h-0.5 w-4 rounded-full bg-plan" aria-hidden="true" />
-                  Plan
-                </li>
-              ) : null}
-            </ul>
           </GlassCard>
         </>
       )}

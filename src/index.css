@@ -1,41 +1,38 @@
 @import 'tailwindcss';
 
 @theme static {
-  /* Liquid Glass sombre — palette « noir & orange chaud » (choix utilisateur 2026-11-27). */
-  --color-bg-primary: #0c0907;
-  --color-text-primary: #fff7f0;
-  /* Spec : rgba(235,240,255,.62), relevé à .84 / .80 pour tenir 4.5:1 sur le verre au-dessus des halos (contrast.test.js). */
-  --color-text-secondary: rgba(255, 240, 228, 0.84);
-  --color-text-tertiary: rgba(255, 240, 228, 0.78);
-  --color-accent: #ff7a45;
-  --color-good: #34c759;
+  /* iOS 26 sombre, façon Shazam : fond noir pur, cartes gris système, accent orange (choix utilisateur 2026-12-06). */
+  --color-bg-primary: #000000;
+  --color-text-primary: #ffffff;
+  /* Gris secondaires iOS, éclaircis pour tenir 4.5:1 jusque sur la surface élevée #2c2c2e (contrast.test.js). */
+  --color-text-secondary: #a1a1a8;
+  --color-text-tertiary: #98989f;
+  --color-accent: #f0913a;
+  --color-good: #30d158;
   --color-streak: #ffd60a;
   --color-danger: #ff453a;
-  /* Variantes TEXTE (≥ 4.5:1 sur le verre au-dessus des halos, contrast.test.js) ; les tokens ci-dessus restent pour remplissages/traits. */
-  --color-danger-text: #ffa396;
-  --color-accent-text: #ffa878;
-  --color-good-text: #6ee08a;
-  --color-weight: #ff7a45;
-  --color-plan: #ffb38a;
-  --color-avg: #34c759;
+  /* Variantes TEXTE (≥ 4.5:1 sur fond, carte et surface élevée, contrast.test.js) ; les tokens ci-dessus restent pour remplissages/traits. */
+  --color-danger-text: #ff7a70;
+  --color-accent-text: #f5a25a;
+  --color-good-text: #4ade74;
+  --color-weight: #f0913a;
+  --color-plan: #ffc08a;
+  --color-avg: #a1a1a8;
   --color-goal: #ffd60a;
-  --color-grid: rgba(255, 255, 255, 0.07);
-  --color-axis: rgba(255, 240, 228, 0.7);
-  --color-track: rgba(255, 255, 255, 0.12);
+  --color-grid: rgba(255, 255, 255, 0.08);
+  --color-axis: #8e8e93;
+  --color-track: rgba(118, 118, 128, 0.32);
 
-  /* Surfaces opaques : centre des pastilles SVG des graphiques, tuiles de l'image partagée. */
-  --color-bg-card: #1a1310;
-  --color-bg-elevated: #261c17;
+  /* Surfaces opaques iOS : cartes (systemGray6 sombre), surfaces élevées / champs (systemGray5). */
+  --color-bg-card: #1c1c1e;
+  --color-bg-elevated: #2c2c2e;
+  --color-bg-raised: #3a3a3c;
 }
 
 :root {
   /* Barre d'onglets flottante : 64 px de capsule + 12 px de marge basse + safe-area. */
   --nav-h: calc(64px + 12px + env(safe-area-inset-bottom, 0px));
-  /* Halos du fond (pics). Atténués (halo-2 à 24 %) : sinon ni texte clair ni texte coloré n'atteint 4.5:1. */
-  --halo-1: #4c1c0d;
-  --halo-2: rgba(255, 122, 69, 0.24);
-  --halo-3: #3d1a0b;
-  --glass-fallback: rgba(42, 31, 25, 0.88);
+  --glass-fallback: rgba(44, 44, 46, 0.96);
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', Inter, system-ui, sans-serif;
   color: var(--color-text-primary);
   background: var(--color-bg-primary);
@@ -48,26 +45,28 @@
   box-sizing: border-box;
 }
 
-/* Pas de fond sur body : la couleur est sur :root (canvas), sinon elle masquerait body::before (z-index -1). */
+/* Pas de zoom (pincement, double-tap) : l'app se comporte comme une app native. */
+html,
+body {
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
+  background: var(--color-bg-primary);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
 }
 
-/* Halos fixés au viewport (pseudo-élément fixe : background-attachment: fixed est ignoré sur iOS). */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(120% 70% at 15% 0%, var(--halo-1) 0%, transparent 55%),
-    radial-gradient(90% 60% at 100% 35%, var(--halo-2) 0%, transparent 60%),
-    radial-gradient(80% 50% at 30% 100%, var(--halo-3) 0%, transparent 65%),
-    var(--color-bg-primary);
+/* iOS zoome sur un champ < 16 px au focus : plancher à 16 px. */
+input,
+select,
+textarea {
+  font-size: max(16px, 1em);
 }
 
 @keyframes page-enter {
@@ -144,107 +143,102 @@ body::before {
 }
 
 @layer utilities {
-  /* ——— Matière verre (Liquid Glass) ——— */
+  /* ——— Cartes : surfaces pleines gris iOS (l'API .glass / .glass-sm est conservée) ——— */
   .glass,
-  .glass-sm,
-  .glass-pill,
-  .glass-strong {
+  .glass-sm {
     position: relative;
-    isolation: isolate;
-    background: linear-gradient(160deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.08) 45%, rgba(255, 255, 255, 0.04));
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    -webkit-backdrop-filter: blur(24px) saturate(160%);
-    backdrop-filter: blur(24px) saturate(160%);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.35),
-      inset 0 -1px 0 rgba(255, 255, 255, 0.05),
-      0 20px 40px -24px rgba(0, 0, 0, 0.8);
+    background: var(--color-bg-card);
   }
 
   .glass {
-    border-radius: 24px;
+    border-radius: 26px;
   }
 
   .glass-sm {
-    border-radius: 18px;
+    border-radius: 20px;
   }
 
+  /* Carte dans une carte / dans une feuille : un cran plus clair. */
+  .glass .glass-sm,
+  .glass-strong .glass-sm,
+  .glass .glass-pill,
+  .glass-strong .glass-pill {
+    background: var(--color-bg-elevated);
+  }
+
+  .glass-sm .glass-pill {
+    background: var(--color-bg-raised);
+  }
+
+  /* Pastilles (puces, boutons secondaires) : gris plein, comme les filtres de Shazam. */
   .glass-pill {
+    position: relative;
+    border-radius: 999px;
+    background: var(--color-bg-elevated);
+  }
+
+  .glass-pill.glass-pill-active {
+    background: var(--color-text-primary);
+    color: var(--color-bg-primary);
+  }
+
+  /* Feuilles, toasts, infobulles : surface pleine, filet clair très discret. */
+  .glass-strong {
+    position: relative;
+    border-radius: 30px;
+    background: var(--color-bg-card);
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+      0 24px 60px -20px rgba(0, 0, 0, 0.9);
+  }
+
+  /* ——— Liquid Glass : réservé au chrome flottant (barre d'onglets, boutons ronds flottants) ——— */
+  .liquid-glass,
+  .glass-icon-btn {
+    position: relative;
+    isolation: isolate;
+    background: linear-gradient(180deg, rgba(120, 120, 128, 0.34), rgba(72, 72, 76, 0.3));
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    backdrop-filter: blur(22px) saturate(180%);
+    box-shadow:
+      inset 0 0.5px 0 rgba(255, 255, 255, 0.38),
+      inset 0 0 0 0.5px rgba(255, 255, 255, 0.14),
+      0 12px 32px -10px rgba(0, 0, 0, 0.85);
+  }
+
+  .glass-bar {
     border-radius: 999px;
   }
 
-  /* Surfaces secondaires (petites cartes, pastilles) : flou plus léger, moins coûteux sur mobile. */
-  .glass-sm,
-  .glass-pill {
-    -webkit-backdrop-filter: blur(16px) saturate(150%);
-    backdrop-filter: blur(16px) saturate(150%);
-  }
-
-  /* Pastille active (raccourcis, filtres) : verre plus clair. */
-  .glass-pill.glass-pill-active {
-    background: rgba(255, 255, 255, 0.24);
-    border-color: rgba(255, 255, 255, 0.34);
-    color: var(--color-text-primary);
-  }
-
-  /* Barre d'onglets flottante. */
-  .glass-bar {
-    border-radius: 28px;
-  }
-
-  /* Feuilles et modales : plus opaques pour isoler le contenu dessous. */
-  .glass-strong {
-    border-radius: 28px;
-    background: linear-gradient(160deg, rgba(58, 42, 34, 0.86), rgba(32, 23, 19, 0.9) 45%, rgba(20, 14, 11, 0.94));
-    -webkit-backdrop-filter: blur(32px) saturate(160%);
-    backdrop-filter: blur(32px) saturate(160%);
-  }
-
-  /* Reflet supérieur (sous le contenu grâce à isolation + z-index -1). */
-  .glass::before,
-  .glass-sm::before,
-  .glass-pill::before,
-  .glass-strong::before {
-    content: '';
-    position: absolute;
-    inset: 0 0 55% 0;
-    z-index: -1;
-    border-radius: inherit;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0));
-    pointer-events: none;
-  }
-
-  /* Piste des contrôles segmentés + segment actif. */
+  /* Piste des contrôles segmentés + segment actif (UISegmentedControl sombre). */
   .glass-track {
     display: flex;
-    padding: 3px;
+    padding: 2px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: var(--color-track);
   }
 
   .glass-segment-active {
-    background: rgba(255, 255, 255, 0.22);
+    background: #636366;
     color: var(--color-text-primary);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3);
   }
 
-  /* Champ de saisie en verre (feuilles, réglages). */
+  /* Champ de saisie : gris élevé plein, anneau accent au focus. */
   .glass-field {
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: var(--color-bg-elevated);
+    border: 1px solid transparent;
     color: var(--color-text-primary);
-    border-radius: 16px;
+    border-radius: 14px;
     outline: none;
     transition: border-color 200ms ease, background-color 200ms ease;
   }
 
   .glass-field:focus {
-    border-color: rgba(255, 122, 69, 0.7);
-    background: rgba(255, 255, 255, 0.11);
+    border-color: var(--color-accent);
   }
 
-  /* Bouton icône en verre 44 px. */
+  /* Bouton icône rond flottant 44 px (verre). */
   .glass-icon-btn {
     display: flex;
     width: 44px;
@@ -252,17 +246,29 @@ body::before {
     align-items: center;
     justify-content: center;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    color: var(--color-text-secondary);
+    color: var(--color-text-primary);
   }
 
   .btn-glass-danger {
-    background: rgba(255, 69, 58, 0.14);
-    color: var(--color-danger);
-    border: 1px solid rgba(255, 69, 58, 0.4);
+    background: rgba(255, 69, 58, 0.16);
+    color: var(--color-danger-text);
     border-radius: 999px;
     font-weight: 600;
+  }
+
+  .screen-title {
+    font-size: 34px;
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+    color: var(--color-text-primary);
+  }
+
+  .screen-subtitle {
+    margin-top: 2px;
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--color-text-secondary);
   }
 
   .section-label {
@@ -272,10 +278,18 @@ body::before {
     color: var(--color-text-secondary);
   }
 
+  /* En-tête de section façon iOS (« La semaine dernière ») : blanc, gras. */
+  .section-heading {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--color-text-primary);
+  }
+
   .hero-weight {
     font-size: 64px;
-    font-weight: 200;
-    letter-spacing: -0.04em;
+    font-weight: 700;
+    letter-spacing: -0.035em;
     line-height: 1;
     font-variant-numeric: tabular-nums;
   }
@@ -334,11 +348,10 @@ body::before {
 
   .btn-primary {
     background: var(--color-accent);
-    color: var(--color-bg-primary);
+    color: #000;
     border-radius: 999px;
     font-weight: 600;
     transition: transform 200ms var(--ease-spring), opacity 150ms ease, filter 200ms ease;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 10px 24px -14px rgba(0, 0, 0, 0.8);
   }
 
   .btn-primary:hover {
@@ -351,8 +364,7 @@ body::before {
   }
 
   .empty-state-icon {
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: var(--color-bg-elevated);
   }
 
   .fab {
@@ -364,16 +376,14 @@ body::before {
     height: 56px;
     border-radius: 50%;
     background: var(--color-accent);
-    color: var(--color-bg-primary);
+    color: #000;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 26px;
-    font-weight: 300;
+    font-size: 30px;
+    font-weight: 400;
     line-height: 1;
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.4),
-      0 12px 28px -12px rgba(0, 0, 0, 0.8);
+    box-shadow: 0 14px 30px -10px rgba(0, 0, 0, 0.9);
     transition:
       transform 200ms var(--ease-spring),
       opacity 150ms ease,
@@ -427,21 +437,18 @@ body::before {
   }
 
   .badge-tone-good {
-    background: rgba(52, 199, 89, 0.14);
-    color: var(--color-good);
-    border: 1px solid rgba(52, 199, 89, 0.3);
+    background: rgba(48, 209, 88, 0.16);
+    color: var(--color-good-text);
   }
 
   .badge-tone-bad {
-    background: rgba(255, 69, 58, 0.12);
-    color: var(--color-danger);
-    border: 1px solid rgba(255, 69, 58, 0.28);
+    background: rgba(255, 69, 58, 0.16);
+    color: var(--color-danger-text);
   }
 
   .badge-tone-neutral {
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--color-bg-elevated);
     color: var(--color-text-secondary);
-    border: 1px solid rgba(255, 255, 255, 0.14);
   }
 }
 
@@ -462,46 +469,26 @@ body::before {
   }
 }
 
-/* Repli sans flou (navigateur sans backdrop-filter, ou forcé via html.glass-fallback) : verre opaque. */
+/* Repli sans flou (navigateur sans backdrop-filter, transparence réduite, ou html.glass-fallback) : verre opaque. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glass,
-  .glass-sm,
-  .glass-pill {
+  .liquid-glass,
+  .glass-icon-btn {
     background: var(--glass-fallback);
-  }
-
-  .glass-strong {
-    background: rgba(32, 23, 19, 0.97);
   }
 }
 
-/* Transparence réduite demandée par le système : même verre opaque, sans flou. */
 @media (prefers-reduced-transparency: reduce) {
-  .glass,
-  .glass-sm,
-  .glass-pill {
+  .liquid-glass,
+  .glass-icon-btn {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     background: var(--glass-fallback);
   }
-
-  .glass-strong {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    background: rgba(32, 23, 19, 0.97);
-  }
 }
 
-html.glass-fallback .glass,
-html.glass-fallback .glass-sm,
-html.glass-fallback .glass-pill {
+html.glass-fallback .liquid-glass,
+html.glass-fallback .glass-icon-btn {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   background: var(--glass-fallback);
-}
-
-html.glass-fallback .glass-strong {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  background: rgba(32, 23, 19, 0.97);
 }

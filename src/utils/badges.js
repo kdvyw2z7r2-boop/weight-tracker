@@ -164,6 +164,25 @@ export function formatBadgeProgress(progress) {
   return `${formatNumber(current, decimal ? 1 : 0)} / ${target} ${unit}`
 }
 
+/** Part accomplie (0–1) d'un badge, pour sa barre de progression. */
+export function badgeProgressRatio(progress) {
+  if (!progress?.target) return 0
+  return Math.min(1, Math.max(0, progress.current / progress.target))
+}
+
+/** Ce qu'il reste pour un badge à venir : « Encore 1,3 kg », « Encore 1 jour », « Encore 25 % ». */
+export function formatBadgeRemaining(progress) {
+  if (!progress) return ''
+  const { current, target, unit } = progress
+  const left = Math.max(0, target - current)
+  if (left <= 1e-9) return 'Presque !'
+  const decimal = unit === 'kg' || unit === 'lbs' || unit === 'cm'
+  const amount = formatNumber(decimal ? Math.round(left * 10) / 10 : Math.ceil(left), decimal ? 1 : 0)
+  const singular = { jours: 'jour', photos: 'photo' }
+  const label = !decimal && Math.ceil(left) === 1 ? (singular[unit] ?? unit) : unit
+  return `Encore ${amount} ${label}`
+}
+
 /**
  * La liste « vus » ne s'initialise qu'avec des données fiables : après un chargement cloud réussi,
  * ou sans cloud configuré (les données locales font foi). Hors ligne : on attend le cloud, sinon

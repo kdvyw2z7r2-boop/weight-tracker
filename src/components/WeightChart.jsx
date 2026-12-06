@@ -1,5 +1,4 @@
-import { useMemo } from 'react'
-import { formatWeight, formatWeightWithUnit } from '../utils/format'
+import { useMemo, useState } from 'react'
 import {
   Area,
   CartesianGrid,
@@ -12,179 +11,269 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { toChartLabel } from '../utils/weightPlan'
-import { CHART_COLORS as C } from '../utils/chartColors'
+import SegmentedControl from './ui/SegmentedControl'
+import { AreaGradient, LastPointDot, TooltipPill } from './charts/ChartKit'
+import { AXIS_TICK, CURSOR } from '../utils/chartColors'
+import { formatWeight, formatWeightWithUnit } from '../utils/format'
+import { DAY_MS, formatTimeTick, isoToTs, niceTicks, timeTicks } from '../utils/chartScale'
+import { daysAgoIso } from '../utils/dates'
 import usePrefersReducedMotion from '../hooks/usePrefersReducedMotion'
 
-function CustomTooltip({ active, payload, unit }) {
-  if (!active || !payload?.length) return null
-  const point = payload[0]?.payload
-  if (!point) return null
+const PERIODS = [
+  { value: '7d', label: '7 J', days: 7, caption: 'sur 7 jours' },
+  { value: '30d', label: '30 J', days: 30, caption: 'sur 30 jours' },
+  { value: '3m', label: '3 M', days: 90, caption: 'sur 3 mois' },
+  { value: 'all', label: 'Tout', days: null, caption: 'depuis le début' },
+]
 
+const AVG_STROKE = 'rgba(235, 235, 245, 0.42)'
+const PLAN_STROKE = 'rgba(255, 192, 138, 0.5)'
+const GOAL_STROKE = 'rgba(255, 214, 10, 0.45)'
+
+/** Libellés de l'axe X : le premier ancré à gauche, le dernier à droite (jamais rognés). */
+function EdgeTick({ x, y, payload, index, visibleTicksCount, span }) {
+  const anchor = index === 0 ? 'start' : index === visibleTicksCount - 1 ? 'end' : 'middle'
   return (
-    <div className="glass-strong !rounded-xl px-3 py-2">
-      <p className="text-[12px] text-text-secondary">{point.date}</p>
-      <p className="mt-0.5 text-sm font-semibold text-text-primary">
-        {formatWeightWithUnit(point.weight, unit)}
-      </p>
-      {point.avg ? (
-        <p className="mt-0.5 text-[12px] text-avg">Moy. : {formatWeightWithUnit(point.avg, unit)}</p>
-      ) : null}
-      {point.projected ? (
-        <p className="mt-0.5 text-[12px] text-plan">Projection plan</p>
-      ) : null}
-    </div>
+    <text x={x} y={y + 12} textAnchor={anchor} {...AXIS_TICK}>
+      {formatTimeTick(payload.value, span)}
+    </text>
   )
 }
 
-function CheckpointMarker({ cx, cy }) {
-  if (cx == null || cy == null) return null
+function ToggleChip({ pressed, onClick, swatch, children }) {
   return (
-    <g transform={`translate(${cx}, ${cy})`}>
-      <circle r={8} fill={C.card} stroke={C.plan} strokeWidth={1.5} />
-      <text y={3} textAnchor="middle" fontSize={9}>
-        🏁
-      </text>
-    </g>
+    <button
+      type="button"
+      aria-pressed={pressed}
+      onClick={onClick}
+      className="press-button group flex min-h-11 items-center focus-visible:outline-none"
+    >
+      <span
+        className={`flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold transition-colors group-focus-visible:outline-2 group-focus-visible:outline-accent ${
+          pressed ? 'bg-bg-elevated text-text-primary' : 'text-text-secondary'
+        }`}
+      >
+        <span
+          aria-hidden="true"
+          className="h-[3px] w-3.5 rounded-full"
+          style={{ background: pressed ? swatch : 'var(--color-text-tertiary)', opacity: pressed ? 1 : 0.5 }}
+        />
+        {children}
+      </span>
+    </button>
   )
 }
 
-function WeightChart({ data, movingAverage, targetWeight, unit = 'kg', plan = null }) {
+/**
+ * Évolution du poids, épurée façon Santé : courbe lissée accent + dégradé, dernier point mis en valeur,
+ * 2–3 lignes de grille, objectif en filet fin ; moyenne 7 j et plan en lignes discrètes activables.
+ */
+function WeightChart({ data, movingAverage = [], targetWeight, unit = 'kg', plan = null }) {
   const reducedMotion = usePrefersReducedMotion()
-  const chartData = useMemo(() => {
-    const historical = data.map((entry) => ({
-      ...entry,
-      avg: movingAverage.find((item) => item.date === entry.date)?.avg,
-      label: toChartLabel(entry.date),
-      projected: null,
-      projection: null,
-    }))
+  const [period, setPeriod] = useState('30d')
+  const [showAvg, setShowAvg] = useState(false)
+  const [showPlan, setShowPlan] = useState(Boolean(plan))
+  const selected = PERIODS.find((item) => item.value === period) ?? PERIODS[1]
 
-    if (!plan?.trajectory?.length) return historical
-
-    const lastHistoricalDate = historical.at(-1)?.date
-    const futurePoints = plan.trajectory
-      .filter((point) => !lastHistoricalDate || point.date >= lastHistoricalDate)
-      .map((point) => ({
-        date: point.date,
-        weight: null,
-        avg: null,
-        label: toChartLabel(point.date),
-        projected: true,
-        projection: point.weight,
-      }))
-
-    const merged = [...historical]
-    futurePoints.forEach((point) => {
-      const existing = merged.find((item) => item.date === point.date)
-      if (existing) existing.projection = point.projection
-      else merged.push(point)
-    })
-
-    return merged.sort((a, b) => (a.date > b.date ? 1 : -1))
-  }, [data, movingAverage, plan])
-
-  if (!chartData.length) {
-    return (
-      <div className="flex h-64 items-center justify-center text-[14px] text-text-secondary">
-        Pas encore de données pour cette période
-      </div>
+  const model = useMemo(() => {
+    const cutoff = selected.days ? daysAgoIso(selected.days) : null
+    const history = cutoff ? data.filter((entry) => entry.date >= cutoff) : data
+    if (!history.length) return null
+    const avgByDate = new Map(movingAverage.map((item) => [item.date, item.avg]))
+    const byDate = new Map(
+      history.map((entry) => [
+        entry.date,
+        { date: entry.date, ts: isoToTs(entry.date), weight: entry.weight, avg: avgByDate.get(entry.date) ?? null, projection: null },
+      ]),
     )
-  }
+    const first = history[0]
+    const last = history.at(-1)
+    const firstTs = isoToTs(first.date)
+    const lastTs = isoToTs(last.date)
 
-  const yMin = Math.min(
-    ...chartData.map((item) => item.weight ?? item.projection ?? targetWeight).filter(Number.isFinite),
-  )
-  const yMax = Math.max(
-    ...chartData.map((item) => item.weight ?? item.projection ?? targetWeight).filter(Number.isFinite),
-  )
+    if (showPlan && plan?.trajectory?.length) {
+      const horizon = selected.days ? lastTs + Math.max(7, selected.days / 2) * DAY_MS : Infinity
+      for (const point of plan.trajectory) {
+        const ts = isoToTs(point.date)
+        if (ts < firstTs || ts > horizon) continue
+        const existing = byDate.get(point.date)
+        if (existing) existing.projection = point.weight
+        else byDate.set(point.date, { date: point.date, ts, weight: null, avg: null, projection: point.weight })
+      }
+    }
+
+    const points = [...byDate.values()].sort((a, b) => a.ts - b.ts)
+    const values = points.flatMap((p) => [p.weight, showAvg ? p.avg : null, p.projection]).filter(Number.isFinite)
+    let lo = Math.min(...values)
+    let hi = Math.max(...values)
+    const goalVisible =
+      Number.isFinite(targetWeight) && targetWeight >= lo - Math.max(1.5, (hi - lo) * 0.6) && targetWeight <= hi + 1.5
+    if (goalVisible) {
+      lo = Math.min(lo, targetWeight)
+      hi = Math.max(hi, targetWeight)
+    }
+    const y = niceTicks(lo, hi, 3)
+    const endTs = points.at(-1).ts
+    const span = endTs - firstTs
+    return {
+      points,
+      y,
+      x: { domain: [firstTs, Math.max(endTs, firstTs + DAY_MS)], ticks: timeTicks(firstTs, endTs, span > 3 * DAY_MS ? 3 : 2) },
+      span,
+      last,
+      lastTs,
+      delta: last.weight - first.weight,
+      goalVisible,
+    }
+  }, [data, movingAverage, plan, selected, showAvg, showPlan, targetWeight])
+
+  const deltaTone = !model || Math.abs(model.delta) < 0.05 ? 'text-text-secondary' : model.delta < 0 ? 'text-good-text' : 'text-danger-text'
+  const deltaLabel = model
+    ? `${model.delta > 0 ? '+' : model.delta < 0 ? '−' : ''}${formatWeightWithUnit(Math.abs(model.delta), unit)}`
+    : null
 
   return (
-    <div className="h-64 w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={chartData} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
-          <defs>
-            <linearGradient id="weightGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={C.weight} stopOpacity={0.18} />
-              <stop offset="100%" stopColor={C.weight} stopOpacity={0} />
-            </linearGradient>
-          </defs>
-          <CartesianGrid strokeDasharray="2 4" stroke={C.grid} vertical={false} />
-          <XAxis
-            dataKey="label"
-            stroke={C.axis}
-            tick={{ fontSize: 11 }}
-            axisLine={false}
-            tickLine={false}
-            dy={8}
-            interval="preserveStartEnd"
-          />
-          <YAxis
-            stroke={C.axis}
-            tick={{ fontSize: 11 }}
-            domain={[yMin - 1, yMax + 1]}
-            axisLine={false}
-            tickLine={false}
-            width={32}
-            tickFormatter={formatWeight}
-          />
-          <Tooltip content={<CustomTooltip unit={unit} />} cursor={{ stroke: 'rgba(255,255,255,0.1)' }} />
-          {Number.isFinite(targetWeight) ? (
-            <ReferenceLine
-              y={targetWeight}
-              stroke={C.axis}
-              strokeDasharray="4 4"
-              label={{ value: 'Objectif', position: 'insideTopRight', fill: C.axis, fontSize: 10 }}
-            />
-          ) : null}
-          <Area
-            type="monotone"
-            dataKey="weight"
-            stroke={C.weight}
-            strokeWidth={2}
-            fill="url(#weightGradient)"
-            dot={{ r: 3, fill: C.weight, strokeWidth: 0 }}
-            activeDot={{ r: 5, fill: C.weight, stroke: C.text, strokeWidth: 2 }}
-            isAnimationActive={!reducedMotion}
-            animationDuration={800}
-            animationEasing="ease-out"
-            connectNulls={false}
-          />
-          {plan ? (
-            <Line
-              type="monotone"
-              dataKey="projection"
-              stroke={C.plan}
-              strokeWidth={2}
-              strokeDasharray="4 4"
-              dot={false}
-              connectNulls
-              isAnimationActive={!reducedMotion}
-              animationDuration={900}
-            />
-          ) : null}
-          <Line
-            type="monotone"
-            dataKey="avg"
-            stroke={C.avg}
-            strokeWidth={2}
-            strokeDasharray="6 4"
-            dot={false}
-            connectNulls
-            isAnimationActive={!reducedMotion}
-            animationDuration={900}
-          />
-          {plan?.checkpoints?.map((cp) => (
-            <ReferenceDot
-              key={cp.id ?? cp.date}
-              x={cp.label ?? toChartLabel(cp.date)}
-              y={cp.weight}
-              shape={<CheckpointMarker />}
-              ifOverflow="extendDomain"
-            />
-          ))}
-        </ComposedChart>
-      </ResponsiveContainer>
+    <div>
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[34px] font-bold leading-none tracking-[-0.03em] tabular-nums text-text-primary">
+            {model ? formatWeight(model.last.weight) : '—'}
+            <span className="ml-1 text-[17px] font-semibold tracking-normal text-text-secondary">{unit}</span>
+          </p>
+          <p className="mt-1.5 text-[13px] font-medium text-text-secondary">
+            {model ? (
+              <>
+                <span className={`font-semibold tabular-nums ${deltaTone}`}>{deltaLabel}</span> {selected.caption}
+              </>
+            ) : (
+              'Aucune pesée sur cette période'
+            )}
+          </p>
+        </div>
+      </div>
+
+      <SegmentedControl
+        className="mt-4"
+        options={PERIODS.map(({ value, label }) => ({ value, label }))}
+        value={period}
+        onChange={setPeriod}
+        ariaLabel="Période du graphique"
+      />
+
+      {model ? (
+        <div className="mt-3 h-56 w-full select-none" role="img" aria-label={`Courbe du poids ${selected.caption} : ${formatWeightWithUnit(model.last.weight, unit)}, ${deltaLabel}`}>
+          <ResponsiveContainer width="100%" height="100%">
+            <ComposedChart data={model.points} margin={{ top: 12, right: 2, left: 2, bottom: 2 }}>
+              <defs>
+                <AreaGradient id="weightArea" />
+              </defs>
+              <CartesianGrid horizontal vertical={false} stroke="var(--color-grid)" />
+              <XAxis
+                dataKey="ts"
+                type="number"
+                scale="time"
+                domain={model.x.domain}
+                ticks={model.x.ticks}
+                interval={0}
+                axisLine={false}
+                tickLine={false}
+                tick={<EdgeTick span={model.span} />}
+                height={22}
+              />
+              <YAxis
+                orientation="right"
+                domain={model.y.domain}
+                ticks={model.y.ticks}
+                axisLine={false}
+                tickLine={false}
+                tick={AXIS_TICK}
+                width={34}
+                tickFormatter={(value) => formatWeight(value)}
+              />
+              <Tooltip
+                content={<TooltipPill valueKey="weight" format={(value) => formatWeightWithUnit(value, unit)} />}
+                cursor={CURSOR}
+                position={{ y: -6 }}
+                allowEscapeViewBox={{ x: false, y: true }}
+                isAnimationActive={false}
+              />
+              {model.goalVisible ? (
+                <ReferenceLine
+                  y={targetWeight}
+                  stroke={GOAL_STROKE}
+                  strokeWidth={1}
+                  label={{
+                    value: `Objectif ${formatWeight(targetWeight)}`,
+                    position: 'insideBottomLeft',
+                    fill: 'var(--color-goal)',
+                    fontSize: 10,
+                    fontWeight: 600,
+                  }}
+                />
+              ) : null}
+              {showPlan && plan ? (
+                <Line
+                  type="monotone"
+                  dataKey="projection"
+                  stroke={PLAN_STROKE}
+                  strokeWidth={1.5}
+                  strokeLinecap="round"
+                  strokeDasharray="0.1 5"
+                  dot={false}
+                  activeDot={false}
+                  connectNulls
+                  isAnimationActive={!reducedMotion}
+                  animationDuration={700}
+                />
+              ) : null}
+              {showAvg ? (
+                <Line
+                  type="monotone"
+                  dataKey="avg"
+                  stroke={AVG_STROKE}
+                  strokeWidth={1.5}
+                  dot={false}
+                  activeDot={false}
+                  connectNulls
+                  isAnimationActive={!reducedMotion}
+                  animationDuration={700}
+                />
+              ) : null}
+              <Area
+                type="monotone"
+                dataKey="weight"
+                stroke="var(--color-accent)"
+                strokeWidth={2.5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="url(#weightArea)"
+                dot={false}
+                activeDot={{ r: 5, fill: 'var(--color-accent)', stroke: '#000', strokeWidth: 2 }}
+                connectNulls
+                isAnimationActive={!reducedMotion}
+                animationDuration={700}
+                animationEasing="ease-out"
+              />
+              <ReferenceDot x={model.lastTs} y={model.last.weight} shape={<LastPointDot />} ifOverflow="visible" />
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
+      ) : (
+        <div className="mt-3 flex h-56 items-center justify-center text-[14px] text-text-secondary">
+          Pas encore de données pour cette période
+        </div>
+      )}
+
+      <div className="-mb-2 mt-1 flex flex-wrap items-center gap-1" role="group" aria-label="Courbes secondaires">
+        <ToggleChip pressed={showAvg} onClick={() => setShowAvg((value) => !value)} swatch={AVG_STROKE}>
+          Moyenne 7 j
+        </ToggleChip>
+        {plan ? (
+          <ToggleChip pressed={showPlan} onClick={() => setShowPlan((value) => !value)} swatch={PLAN_STROKE}>
+            Plan
+          </ToggleChip>
+        ) : null}
+      </div>
     </div>
   )
 }

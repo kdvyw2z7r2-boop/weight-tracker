@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { BADGES, canInitSeenBadges, computeBadges, formatBadgeProgress, longestStreak, newlyEarned } from './badges'
+import {
+  BADGES,
+  badgeProgressRatio,
+  canInitSeenBadges,
+  computeBadges,
+  formatBadgeProgress,
+  formatBadgeRemaining,
+  longestStreak,
+  newlyEarned,
+} from './badges'
 
 // Pesées au format useSync (date DESC).
 const entries = (list) =>
@@ -141,5 +150,20 @@ describe('canInitSeenBadges', () => {
     expect(canInitSeenBadges('cloud')).toBe(true)
     expect(canInitSeenBadges('local-unconfigured')).toBe(true)
     expect(canInitSeenBadges('local-offline')).toBe(false)
+  })
+})
+
+describe('badgeProgressRatio / formatBadgeRemaining', () => {
+  it('ratio borné à [0, 1]', () => {
+    expect(badgeProgressRatio({ current: 2, target: 4, unit: 'jours' })).toBe(0.5)
+    expect(badgeProgressRatio({ current: 9, target: 4, unit: 'jours' })).toBe(1)
+    expect(badgeProgressRatio(null)).toBe(0)
+  })
+  it('reste à faire, au singulier ou au pluriel', () => {
+    expect(formatBadgeRemaining({ current: 3.7, target: 5, unit: 'kg' })).toBe('Encore 1,3 kg')
+    expect(formatBadgeRemaining({ current: 6, target: 7, unit: 'jours' })).toBe('Encore 1 jour')
+    expect(formatBadgeRemaining({ current: 3, target: 10, unit: 'photos' })).toBe('Encore 7 photos')
+    expect(formatBadgeRemaining({ current: 50, target: 75, unit: '%' })).toBe('Encore 25 %')
+    expect(formatBadgeRemaining({ current: 5, target: 5, unit: 'cm' })).toBe('Presque !')
   })
 })

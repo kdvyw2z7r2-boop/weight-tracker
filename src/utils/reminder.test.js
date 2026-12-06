@@ -26,6 +26,10 @@ describe('shouldRemind', () => {
     expect(shouldRemind({ ...base, lastRemindedDate: '2026-11-25' })).toBe(false)
     expect(shouldRemind({ ...base, lastRemindedDate: '2026-11-24' })).toBe(true)
   })
+  it('false un jour sans pesée prévue', () => {
+    expect(shouldRemind({ ...base, scheduledToday: false })).toBe(false)
+    expect(shouldRemind({ ...base, scheduledToday: true })).toBe(true)
+  })
   it('false si désactivé', () => {
     expect(shouldRemind({ ...base, enabled: false })).toBe(false)
   })

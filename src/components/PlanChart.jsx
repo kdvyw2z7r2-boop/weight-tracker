@@ -1,55 +1,45 @@
-import {
-  CartesianGrid,
-  ComposedChart,
-  Line,
-  ReferenceDot,
-  ReferenceLine,
-  ResponsiveContainer,
-  XAxis,
-  YAxis,
-} from 'recharts'
-import { formatDatePlanShort } from '../utils/locale'
-import { formatWeight, toChartLabel } from '../utils/weightPlan'
-import { CHART_COLORS as C } from '../utils/chartColors'
+import { useMemo } from 'react'
+import { Area, CartesianGrid, ComposedChart, ReferenceDot, ResponsiveContainer, XAxis, YAxis } from 'recharts'
+import { AreaGradient, LastPointDot } from './charts/ChartKit'
+import { formatWeight } from '../utils/weightPlan'
+import { AXIS_TICK } from '../utils/chartColors'
+import { formatTimeTick, isoToTs, niceTicks, timeTicks } from '../utils/chartScale'
 import usePrefersReducedMotion from '../hooks/usePrefersReducedMotion'
 
-function CheckpointDot({ cx, cy }) {
-  if (cx == null || cy == null) return null
+function EdgeTick({ x, y, payload, index, visibleTicksCount, span }) {
+  const anchor = index === 0 ? 'start' : index === visibleTicksCount - 1 ? 'end' : 'middle'
   return (
-    <g transform={`translate(${cx}, ${cy})`}>
-      <circle r={10} fill={C.card} stroke={C.plan} strokeWidth={2} />
-      <text y={4} textAnchor="middle" fontSize={11}>
-        🏁
-      </text>
-    </g>
+    <text x={x} y={y + 12} textAnchor={anchor} {...AXIS_TICK}>
+      {formatTimeTick(payload.value, span)}
+    </text>
   )
 }
 
-function GoalDot({ cx, cy }) {
+/** Palier : petit anneau discret posé sur la trajectoire. */
+function CheckpointRing({ cx, cy }) {
   if (cx == null || cy == null) return null
-  return (
-    <g transform={`translate(${cx}, ${cy})`}>
-      <circle r={10} fill={C.card} stroke={C.goal} strokeWidth={2} />
-      <text y={4} textAnchor="middle" fontSize={10}>
-        🏆
-      </text>
-    </g>
-  )
+  return <circle cx={cx} cy={cy} r={3.5} fill="var(--color-bg-elevated)" stroke="rgba(235,235,245,0.6)" strokeWidth={1.5} />
 }
 
-function StartDot({ cx, cy }) {
-  if (cx == null || cy == null) return null
-  return (
-    <g transform={`translate(${cx}, ${cy})`}>
-      <circle r={10} fill={C.card} stroke={C.plan} strokeWidth={2} />
-      <circle r={4} fill={C.plan} />
-    </g>
-  )
-}
-
+/** Trajectoire du plan : courbe accent + dégradé, paliers en anneaux discrets, arrivée mise en valeur. */
 function PlanChart({ plan, unit = 'kg', compact = false }) {
   const reducedMotion = usePrefersReducedMotion()
-  if (!plan?.trajectory?.length) {
+  const model = useMemo(() => {
+    if (!plan?.trajectory?.length) return null
+    const points = plan.trajectory.map((point) => ({ ...point, ts: isoToTs(point.date) }))
+    const firstTs = points[0].ts
+    const lastTs = points.at(-1).ts
+    return {
+      points,
+      y: niceTicks(Math.min(plan.targetWeight, plan.startWeight), Math.max(plan.targetWeight, plan.startWeight), 3),
+      span: lastTs - firstTs,
+      x: { domain: [firstTs, Math.max(lastTs, firstTs + 86400000)], ticks: timeTicks(firstTs, lastTs, 3) },
+      last: points.at(-1),
+      checkpoints: plan.checkpoints.map((cp) => ({ ...cp, ts: isoToTs(cp.date) })),
+    }
+  }, [plan])
+
+  if (!model) {
     return (
       <div className="flex h-52 items-center justify-center text-[14px] text-text-secondary">
         Configurez votre rythme pour voir le plan
@@ -57,107 +47,51 @@ function PlanChart({ plan, unit = 'kg', compact = false }) {
     )
   }
 
-  const data = plan.trajectory
-  const yMin = Math.min(plan.targetWeight, plan.startWeight) - 1
-  const yMax = Math.max(plan.targetWeight, plan.startWeight) + 1
-
-  const startPoint = data[0]
-  const goalPoint = data.at(-1)
-  const checkpointPoints = plan.checkpoints.map((cp) => ({
-    ...cp,
-    point: data.find((item) => item.date === cp.date) ?? {
-      date: cp.date,
-      weight: cp.weight,
-      label: cp.label ?? toChartLabel(cp.date),
-    },
-  }))
-
   return (
-    <div className={compact ? 'h-52 w-full' : 'h-64 w-full'}>
+    <div className={`${compact ? 'h-48' : 'h-60'} w-full select-none`}>
       <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={data} margin={{ top: 16, right: 8, left: 0, bottom: 4 }}>
+        <ComposedChart data={model.points} margin={{ top: 12, right: 2, left: 2, bottom: 2 }}>
           <defs>
-            <linearGradient id="planGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={C.plan} stopOpacity={0.2} />
-              <stop offset="100%" stopColor={C.plan} stopOpacity={0} />
-            </linearGradient>
+            <AreaGradient id="planArea" />
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke={C.grid} vertical />
+          <CartesianGrid horizontal vertical={false} stroke="var(--color-grid)" />
           <XAxis
-            dataKey="label"
-            stroke={C.axis}
-            tick={{ fontSize: 10 }}
+            dataKey="ts"
+            type="number"
+            scale="time"
+            domain={model.x.domain}
+            ticks={model.x.ticks}
+            interval={0}
             axisLine={false}
             tickLine={false}
-            interval="preserveStartEnd"
-            dy={6}
+            tick={<EdgeTick span={model.span} />}
+            height={22}
           />
           <YAxis
-            stroke={C.axis}
-            tick={{ fontSize: 10 }}
-            domain={[yMin, yMax]}
+            orientation="right"
+            domain={model.y.domain}
+            ticks={model.y.ticks}
             axisLine={false}
             tickLine={false}
-            width={36}
-            tickFormatter={(v) => formatWeight(v, unit)}
+            tick={AXIS_TICK}
+            width={34}
+            tickFormatter={(value) => formatWeight(value, unit)}
           />
-          <Line
+          <Area
             type="monotone"
             dataKey="weight"
-            stroke={C.plan}
+            stroke="var(--color-accent)"
             strokeWidth={2.5}
+            fill="url(#planArea)"
             dot={false}
+            activeDot={false}
             isAnimationActive={!reducedMotion}
-            animationDuration={800}
+            animationDuration={700}
           />
-          {startPoint ? (
-            <>
-              <ReferenceLine x={startPoint.label} stroke={C.plan} strokeOpacity={0.35} />
-              <ReferenceDot
-                x={startPoint.label}
-                y={startPoint.weight}
-                shape={<StartDot />}
-                label={
-                  compact
-                    ? undefined
-                    : {
-                        value: `Actuel\n${formatWeight(startPoint.weight, unit)}`,
-                        position: 'bottom',
-                        fill: C.textSecondary,
-                        fontSize: 10,
-                      }
-                }
-              />
-            </>
-          ) : null}
-          {checkpointPoints.map((cp) => (
-            <ReferenceDot
-              key={cp.id}
-              x={cp.point.label}
-              y={cp.weight}
-              shape={<CheckpointDot />}
-            />
+          {model.checkpoints.map((cp) => (
+            <ReferenceDot key={cp.id} x={cp.ts} y={cp.weight} shape={<CheckpointRing />} ifOverflow="visible" />
           ))}
-          {goalPoint ? (
-            <>
-              <ReferenceLine x={goalPoint.label} stroke={C.goal} strokeOpacity={0.35} />
-              <ReferenceDot
-                x={goalPoint.label ?? toChartLabel(plan.endDate)}
-                y={goalPoint.weight}
-                shape={<GoalDot />}
-                label={
-                  compact
-                    ? undefined
-                    : {
-                        value: `${formatDatePlanShort(plan.endDate)}\n${formatWeight(plan.targetWeight, unit)}`,
-                        position: 'bottom',
-                        fill: C.goal,
-                        fontSize: 10,
-                      }
-                }
-              />
-            </>
-          ) : null}
+          <ReferenceDot x={model.last.ts} y={model.last.weight} shape={<LastPointDot color="var(--color-goal)" />} ifOverflow="visible" />
         </ComposedChart>
       </ResponsiveContainer>
     </div>

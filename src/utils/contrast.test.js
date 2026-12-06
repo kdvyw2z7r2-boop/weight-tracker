@@ -30,28 +30,26 @@ describe('contrast helpers', () => {
   })
 })
 
-describe('tokens texte sur le verre (≥ 4.5:1)', () => {
-  // Verre = blanc 14 % (haut du dégradé + reflet) posé sur le fond ou sur le pic de chaque halo.
-  const glass = [255, 255, 255, 0.14]
-  const bgPrimary = parseColor(token('bg-primary'))
-  const rootVar = (name) => css.match(new RegExp(`--${name}:\\s*([^;]+);`))?.[1].trim()
-  const backdrops = {
-    'fond bg-primary': bgPrimary,
-    'halo #1a3a8f (brief)': parseColor('#1a3a8f'),
-    ...Object.fromEntries(
-      ['halo-1', 'halo-2', 'halo-3'].map((n) => [n, composite(parseColor(rootVar(n)), bgPrimary)]),
-    ),
-  }
+// Surfaces réelles : fond noir, cartes (#1c1c1e), surfaces élevées (#2c2c2e : champs, cartes imbriquées, pastilles).
+const SURFACES = Object.fromEntries(
+  ['bg-primary', 'bg-card', 'bg-elevated'].map((n) => [n, token(n)]),
+)
 
-  it('les tokens et halos sont bien lus dans index.css', () => {
+describe('tokens texte sur les surfaces (≥ 4.5:1)', () => {
+  it('les tokens et surfaces sont bien lus dans index.css', () => {
     expect(Object.values(TEXT_TOKENS).every(Boolean)).toBe(true)
-    expect(['halo-1', 'halo-2', 'halo-3'].every((n) => rootVar(n))).toBe(true)
+    expect(Object.values(SURFACES).every(Boolean)).toBe(true)
   })
 
-  for (const [bgName, backdrop] of Object.entries(backdrops)) {
-    const surface = composite(glass, backdrop)
+  it('fond noir pur et cartes gris iOS', () => {
+    expect(token('bg-primary')).toBe('#000000')
+    expect(token('bg-card')).toBe('#1c1c1e')
+  })
+
+  for (const [surfaceName, surfaceValue] of Object.entries(SURFACES)) {
+    const surface = parseColor(surfaceValue)
     for (const [name, value] of Object.entries(TEXT_TOKENS)) {
-      it(`${name} sur verre / ${bgName}`, () => {
+      it(`${name} sur ${surfaceName}`, () => {
         const fg = composite(parseColor(value), surface)
         expect(contrastRatio(fg, surface)).toBeGreaterThanOrEqual(4.5)
       })
@@ -59,24 +57,19 @@ describe('tokens texte sur le verre (≥ 4.5:1)', () => {
   }
 })
 
-describe('tokens texte colorés sur le verre et sur le fond (≥ 4.5:1)', () => {
-  // Pic de chaque halo réel (le plus lumineux : halo-1) et fond nu, avec et sans verre.
-  const bgPrimary = parseColor(token('bg-primary'))
-  const rootVar = (name) => css.match(new RegExp(`--${name}:\\s*([^;]+);`))?.[1].trim()
-  const glass = [255, 255, 255, 0.14]
-  const backdrops = {
-    'fond nu': bgPrimary,
-    'verre / fond': composite(glass, bgPrimary),
-    ...Object.fromEntries(
-      ['halo-1', 'halo-2', 'halo-3'].map((n) => [`verre / ${n}`, composite(glass, composite(parseColor(rootVar(n)), bgPrimary))]),
-    ),
-  }
-  for (const name of ['danger-text', 'accent-text', 'good-text']) {
-    for (const [bgName, surface] of Object.entries(backdrops)) {
-      it(`${name} sur ${bgName}`, () => {
+describe('tokens texte colorés sur les surfaces (≥ 4.5:1)', () => {
+  for (const name of ['danger-text', 'accent-text', 'good-text', 'streak', 'goal', 'plan']) {
+    for (const [surfaceName, surfaceValue] of Object.entries(SURFACES)) {
+      it(`${name} sur ${surfaceName}`, () => {
         expect(token(name)).toBeTruthy()
-        expect(contrastRatio(parseColor(token(name)), surface)).toBeGreaterThanOrEqual(4.5)
+        expect(contrastRatio(parseColor(token(name)), parseColor(surfaceValue))).toBeGreaterThanOrEqual(4.5)
       })
     }
   }
+})
+
+describe('texte sur les boutons accent (≥ 4.5:1)', () => {
+  it('noir sur accent', () => {
+    expect(contrastRatio([0, 0, 0], parseColor(token('accent')))).toBeGreaterThanOrEqual(4.5)
+  })
 })

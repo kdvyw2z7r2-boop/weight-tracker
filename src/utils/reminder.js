@@ -18,9 +18,12 @@ export function msUntilReminder(now, reminderTime) {
   return diff > 0 ? diff : null
 }
 
-/** Vrai si un rappel doit être affiché maintenant. */
-export function shouldRemind({ now, reminderTime, enabled, hasEntryToday, lastRemindedDate }) {
-  if (!enabled || hasEntryToday) return false
+/**
+ * Vrai si un rappel doit être affiché maintenant : alerte activée, jour de pesée prévu
+ * (`scheduledToday`, cf. weighInSchedule.isScheduledDay), heure passée, pas encore pesé ni rappelé.
+ */
+export function shouldRemind({ now, reminderTime, enabled, hasEntryToday, lastRemindedDate, scheduledToday = true }) {
+  if (!enabled || hasEntryToday || !scheduledToday) return false
   if (parseTime(reminderTime) == null) return false
   if (msUntilReminder(now, reminderTime) != null) return false
   return lastRemindedDate !== localIsoDate(now)

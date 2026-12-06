@@ -71,7 +71,7 @@ function WeightPlanModal({ isOpen, onClose, onSave, onRemove, startWeight, targe
 
         <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
           {/* Pas de verre imbriqué dans la feuille : simple surface translucide. */}
-          <div className="mt-2 overflow-hidden rounded-[20px] border border-white/10 bg-white/5 p-3">
+          <div className="mt-2 overflow-hidden rounded-[22px] bg-bg-elevated px-3 pb-2 pt-3">
             <PlanChart plan={previewPlan} unit={unit} compact />
           </div>
 
