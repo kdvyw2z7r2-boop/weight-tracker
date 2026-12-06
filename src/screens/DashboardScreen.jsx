@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import GlassCard from '../components/ui/GlassCard'
 import ProgressRing from '../components/ProgressRing'
 import WeightChart from '../components/WeightChart'
+import NextWeighInCard from '../components/NextWeighInCard'
 import WeeklyReviewCard from '../components/review/WeeklyReviewCard'
 import useAnimatedNumber from '../hooks/useAnimatedNumber'
 import { getChallengeEntries, resolveChallengeStart } from '../utils/challenge'
@@ -14,7 +15,7 @@ import {
 import { computeWeightPlan, resolvePlanAnchor } from '../utils/weightPlan'
 import { formatPace, formatWeight, formatWeightWithUnit } from '../utils/format'
 
-function DashboardScreen({ entries, settings, movingAverage, onEditPlan, reviewData = null }) {
+function DashboardScreen({ entries, settings, movingAverage, onAdd, onEditPlan, reviewData = null }) {
   const latest = entries[0]
   const previous = entries[1]
   const delta = latest && previous ? latest.weight - previous.weight : null
@@ -79,6 +80,8 @@ function DashboardScreen({ entries, settings, movingAverage, onEditPlan, reviewD
           </div>
         ) : null}
       </GlassCard>
+
+      <NextWeighInCard entries={entries} settings={settings} onAdd={onAdd} className="animate-fade-up animate-stagger-1" />
 
       {/* Bilan hebdo */}
       {latest && reviewData ? <WeeklyReviewCard entries={entries} settings={settings} {...reviewData} /> : null}

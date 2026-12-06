@@ -36,7 +36,7 @@ function SegmentedControl({ options, value, onChange, ariaLabel, className = '' 
             onClick={() => {
               if (!checked) onChange(option.value)
             }}
-            className={`press-button flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-full px-3 text-[13px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent ${
+            className={`press-button flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-full px-1.5 text-[13px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent ${
               checked ? 'glass-segment-active' : 'text-text-secondary'
             }`}
           >

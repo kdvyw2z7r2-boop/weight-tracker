@@ -1,4 +1,5 @@
 import { normalizeMeasurement } from './measurements'
+import { normalizeWeighInSchedule } from './weighInSchedule'
 
 export const TOMBSTONE_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000
 
@@ -8,6 +9,8 @@ export const defaultSettings = {
   unit: 'kg',
   reminderEnabled: false,
   reminderTime: '08:00',
+  // Rythme de pesée { mode, days, every, time } (cf. weighInSchedule.js) ; reminderEnabled reste l'interrupteur.
+  weighInSchedule: normalizeWeighInSchedule(null, '08:00'),
   theme: 'dark',
   weeklyPace: null,
   planSetupComplete: false,
@@ -40,7 +43,13 @@ export function normalizeMeasurements(raw) {
 
 export function normalizeSettings(raw) {
   if (!raw || typeof raw !== 'object') {
-    return { ...defaultSettings, deletedEntries: {}, restoredEntries: {}, measurements: {} }
+    return {
+      ...defaultSettings,
+      deletedEntries: {},
+      restoredEntries: {},
+      measurements: {},
+      weighInSchedule: normalizeWeighInSchedule(null, defaultSettings.reminderTime),
+    }
   }
   return {
     ...defaultSettings,
@@ -48,6 +57,7 @@ export function normalizeSettings(raw) {
     deletedEntries: normalizeTombstones(raw.deletedEntries),
     restoredEntries: normalizeTombstones(raw.restoredEntries),
     measurements: normalizeMeasurements(raw.measurements),
+    weighInSchedule: normalizeWeighInSchedule(raw.weighInSchedule, raw.reminderTime),
   }
 }
 

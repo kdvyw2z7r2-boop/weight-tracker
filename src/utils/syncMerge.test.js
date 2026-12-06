@@ -405,3 +405,16 @@ describe('settingsForImport (restauration d’une sauvegarde JSON)', () => {
     expect(Object.keys(settingsForImport(current, { unit: 'kg' }, now).measurements)).toEqual(['b'])
   })
 })
+
+describe('weighInSchedule (rythme de pesée)', () => {
+  const schedule = { mode: 'weekdays', days: [1, 4], every: 2, time: '07:30' }
+  it('défaut dérivé de reminderTime', () => {
+    expect(normalizeSettings({ reminderTime: '06:45' }).weighInSchedule).toEqual({ mode: 'daily', days: [1, 3, 5], every: 2, time: '06:45' })
+    expect(normalizeSettings(null).weighInSchedule.mode).toBe('daily')
+  })
+  it('survit au chargement (cloud) et à la sauvegarde (local)', () => {
+    expect(mergeSettings({}, { weighInSchedule: schedule }, 0).weighInSchedule).toEqual(schedule)
+    const saved = mergeForSave({ entries: [], settings: { weighInSchedule: schedule } }, { entries: [], settings: {} }, 0)
+    expect(saved.settings.weighInSchedule).toEqual(schedule)
+  })
+})

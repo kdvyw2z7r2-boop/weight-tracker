@@ -15,6 +15,130 @@ import {
 import { useToast } from '../hooks/useToast'
 import { formatDateShort } from '../utils/locale'
 import { formatPace, formatWeight, formatWeightWithUnit } from '../utils/format'
+import {
+  DEFAULT_WEEKDAYS,
+  INTERVAL_MAX,
+  INTERVAL_MIN,
+  WEEK_ORDER,
+  describeSchedule,
+  normalizeWeighInSchedule,
+} from '../utils/weighInSchedule'
+
+const RHYTHM_OPTIONS = [
+  { value: 'daily', label: 'Tous les jours' },
+  { value: 'weekdays', label: 'Jours choisis' },
+  { value: 'interval', label: 'Tous les X j' },
+]
+const DAY_LABELS = { 1: ['L', 'Lundi'], 2: ['M', 'Mardi'], 3: ['M', 'Mercredi'], 4: ['J', 'Jeudi'], 5: ['V', 'Vendredi'], 6: ['S', 'Samedi'], 0: ['D', 'Dimanche'] }
+
+function StepperButton({ label, onClick, disabled, children }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      disabled={disabled}
+      className="press-button flex h-11 w-11 items-center justify-center rounded-full bg-bg-elevated text-[22px] font-medium text-text-primary disabled:opacity-35 focus-visible:outline-2 focus-visible:outline-accent"
+    >
+      {children}
+    </button>
+  )
+}
+
+/** Section « Pesées » : rythme (quotidien, jours choisis, intervalle), heure, alerte automatique. */
+function WeighInSection({ settings, updateSettings, onReminderToggle }) {
+  const schedule = normalizeWeighInSchedule(settings.weighInSchedule, settings.reminderTime)
+  // reminderTime suit l'heure du rythme (compatibilité avec les anciennes versions).
+  const save = (patch) => {
+    const next = { ...schedule, ...patch }
+    updateSettings(patch.time ? { weighInSchedule: next, reminderTime: patch.time } : { weighInSchedule: next })
+  }
+  const toggleDay = (day) => {
+    const has = schedule.days.includes(day)
+    if (has && schedule.days.length === 1) return
+    save({ days: has ? schedule.days.filter((d) => d !== day) : [...schedule.days, day].sort((a, b) => a - b) })
+  }
+
+  return (
+    <div className="animate-fade-up animate-stagger-3">
+      <p className="section-label mb-2 px-1">Pesées</p>
+      <GlassCard className="divide-y divide-white/10 px-4">
+        <div className="space-y-4 py-4">
+          <div>
+            <p className="text-[15px] font-medium text-text-primary">Rythme</p>
+            <p className="mt-0.5 text-[13px] text-text-secondary">{describeSchedule(schedule)}</p>
+          </div>
+          <SegmentedControl
+            ariaLabel="Rythme des pesées"
+            value={schedule.mode}
+            onChange={(mode) => save({ mode, ...(mode === 'weekdays' && !schedule.days.length ? { days: DEFAULT_WEEKDAYS } : {}) })}
+            options={RHYTHM_OPTIONS}
+          />
+          {schedule.mode === 'weekdays' ? (
+            <div className="flex justify-between gap-1" role="group" aria-label="Jours de pesée">
+              {WEEK_ORDER.map((day) => {
+                const on = schedule.days.includes(day)
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    aria-pressed={on}
+                    aria-label={DAY_LABELS[day][1]}
+                    onClick={() => toggleDay(day)}
+                    className={`press-button flex h-11 w-11 items-center justify-center rounded-full text-[15px] font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                      on ? 'bg-accent text-black' : 'bg-bg-elevated text-text-secondary'
+                    }`}
+                  >
+                    {DAY_LABELS[day][0]}
+                  </button>
+                )
+              })}
+            </div>
+          ) : null}
+          {schedule.mode === 'interval' ? (
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[15px] text-text-primary" aria-live="polite">
+                Tous les <span className="font-bold tabular-nums">{schedule.every}</span> jours
+              </p>
+              <div className="flex items-center gap-2">
+                <StepperButton label="Moins de jours" onClick={() => save({ every: schedule.every - 1 })} disabled={schedule.every <= INTERVAL_MIN}>
+                  −
+                </StepperButton>
+                <StepperButton label="Plus de jours" onClick={() => save({ every: schedule.every + 1 })} disabled={schedule.every >= INTERVAL_MAX}>
+                  +
+                </StepperButton>
+              </div>
+            </div>
+          ) : null}
+        </div>
+        <div className="flex items-center justify-between gap-4 py-3">
+          <label htmlFor="weigh-in-time" className="text-[15px] font-medium text-text-primary">
+            Heure de la pesée
+          </label>
+          <input
+            id="weigh-in-time"
+            type="time"
+            value={schedule.time}
+            onChange={(event) => event.target.value && save({ time: event.target.value })}
+            className="glass-field h-11 w-[132px] px-3 text-center text-base tabular-nums [color-scheme:dark]"
+          />
+        </div>
+        <div className="flex items-center justify-between gap-4 py-3.5">
+          <div>
+            <p className="text-[15px] font-medium text-text-primary">Alerte automatique</p>
+            <p className="mt-0.5 text-[13px] text-text-secondary">Les jours de pesée, à l’heure choisie</p>
+          </div>
+          <IOSSwitch checked={settings.reminderEnabled} onChange={onReminderToggle} label="Alerte automatique" />
+        </div>
+        <p className="py-3.5 text-[13px] leading-relaxed text-text-secondary">
+          {typeof Notification !== 'undefined' && Notification.permission === 'denied'
+            ? "Notifications bloquées dans le navigateur : l'alerte s'affichera dans l'app."
+            : "L'alerte s'affiche à l'heure prévue si l'app est ouverte, ou dès que tu la rouvres. Installe l'app pour recevoir une notification."}
+        </p>
+      </GlassCard>
+    </div>
+  )
+}
 
 function IOSSwitch({ checked, onChange, label }) {
   return (
@@ -163,7 +287,6 @@ function SettingsScreen({ entriesApi, settings, updateSettings, onEditPlan }) {
     updateSettings({ reminderEnabled: enabled })
   }
 
-  const inputClass = 'glass-field h-12 w-full px-4 text-base [color-scheme:dark]'
 
   return (
     <section className="space-y-4">
@@ -224,41 +347,7 @@ function SettingsScreen({ entriesApi, settings, updateSettings, onEditPlan }) {
         </GlassCard>
       </div>
 
-      <div className="animate-fade-up animate-stagger-3">
-        <p className="section-label mb-2 px-1">Rappels</p>
-        <GlassCard className="divide-y divide-white/10 px-4">
-          <div className="flex items-center justify-between gap-4 py-3.5">
-            <div>
-              <p className="text-[15px] font-medium text-text-primary">Activer les rappels</p>
-              <p className="mt-0.5 text-[13px] text-text-secondary">Notification quotidienne</p>
-            </div>
-            <IOSSwitch
-              checked={settings.reminderEnabled}
-              onChange={onReminderToggle}
-              label="Activer les rappels"
-            />
-          </div>
-          <p className="py-3.5 text-[13px] leading-relaxed text-text-secondary">
-            {typeof Notification !== 'undefined' && Notification.permission === 'denied'
-              ? "Notifications bloquées dans le navigateur : le rappel s'affichera dans l'app."
-              : "Le rappel s'affiche à l'heure choisie si l'app est ouverte, ou dès que tu la rouvres. Installe l'app pour recevoir une notification."}
-          </p>
-          {settings.reminderEnabled ? (
-            <div className="animate-fade-up py-3.5">
-              <label htmlFor="reminder-time" className="mb-2 block text-sm text-text-secondary">
-                Heure du rappel
-              </label>
-              <input
-                id="reminder-time"
-                type="time"
-                value={settings.reminderTime || '08:00'}
-                onChange={(event) => updateSettings({ reminderTime: event.target.value || '08:00' })}
-                className={inputClass}
-              />
-            </div>
-          ) : null}
-        </GlassCard>
-      </div>
+      <WeighInSection settings={settings} updateSettings={updateSettings} onReminderToggle={onReminderToggle} />
 
       <AccountCard userId={entriesApi.userId} />
 

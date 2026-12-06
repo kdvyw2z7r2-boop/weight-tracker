@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { localIsoDate } from '../utils/dates'
 import { getReminderStorageKey, msUntilNextReminder, shouldRemind } from '../utils/reminder'
+import { isScheduledDay, normalizeWeighInSchedule } from '../utils/weighInSchedule'
 import useToast from './useToast'
 
 function readLast(userId) {
@@ -26,7 +27,7 @@ async function showSystemNotification() {
     const registration = await navigator.serviceWorker.getRegistration()
     if (!registration) return false
     await registration.showNotification('Pesée du jour', {
-      body: "Pense à enregistrer ton poids aujourd'hui.",
+      body: "C'est l'heure de ta pesée : pense à enregistrer ton poids.",
       icon: `${import.meta.env.BASE_URL}icons/icon-192.png`,
       badge: `${import.meta.env.BASE_URL}icons/badge-96.png`,
       tag: 'daily-reminder',
@@ -37,7 +38,10 @@ async function showSystemNotification() {
   }
 }
 
-/** Rappel local « best effort » : à l'ouverture, au retour au premier plan, et à l'heure choisie si l'app est ouverte. */
+/**
+ * Alerte de pesée locale « best effort » : à l'ouverture, au retour au premier plan, et à l'heure du
+ * rythme de pesée si l'app est ouverte — uniquement les jours de pesée prévus (weighInSchedule).
+ */
 export default function useDailyReminder({ userId, settings, entries, onAdd, ready = true }) {
   const { show } = useToast()
   const latest = useRef({})
@@ -46,7 +50,9 @@ export default function useDailyReminder({ userId, settings, entries, onAdd, rea
   })
 
   const enabled = ready && Boolean(userId) && Boolean(settings?.reminderEnabled)
-  const reminderTime = settings?.reminderTime
+  const schedule = normalizeWeighInSchedule(settings?.weighInSchedule, settings?.reminderTime)
+  const reminderTime = schedule.time
+  const scheduleKey = JSON.stringify(schedule)
 
   useEffect(() => {
     if (!enabled) return undefined
@@ -56,12 +62,16 @@ export default function useDailyReminder({ userId, settings, entries, onAdd, rea
       const now = new Date()
       const today = localIsoDate(now)
       const { entries: list } = latest.current
+      const rhythm = JSON.parse(scheduleKey)
+      const lastDate = (list ?? []).reduce((max, entry) => (entry.date <= today && (!max || entry.date > max) ? entry.date : max), null)
       const due = shouldRemind({
         now,
         reminderTime,
         enabled,
         hasEntryToday: (list ?? []).some((entry) => entry.date === today),
         lastRemindedDate: readLast(userId),
+        // Jours choisis : seulement ces jours-là ; intervalle : dès l'échéance (dernière pesée + every).
+        scheduledToday: isScheduledDay(rhythm, now, lastDate),
       })
       if (!due) return
       writeLast(userId, today)
@@ -99,5 +109,5 @@ export default function useDailyReminder({ userId, settings, entries, onAdd, rea
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [enabled, reminderTime, userId])
+  }, [enabled, reminderTime, scheduleKey, userId])
 }
