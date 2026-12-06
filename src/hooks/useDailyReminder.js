@@ -41,12 +41,13 @@ async function showSystemNotification() {
 /**
  * Alerte de pesée locale « best effort » : à l'ouverture, au retour au premier plan, et à l'heure du
  * rythme de pesée si l'app est ouverte — uniquement les jours de pesée prévus (weighInSchedule).
+ * Repli du Web Push : si l'appareil est abonné (pushActive), pas de notification système en double.
  */
-export default function useDailyReminder({ userId, settings, entries, onAdd, ready = true }) {
+export default function useDailyReminder({ userId, settings, entries, onAdd, ready = true, pushActive = false }) {
   const { show } = useToast()
   const latest = useRef({})
   useEffect(() => {
-    latest.current = { entries, onAdd, show }
+    latest.current = { entries, onAdd, show, pushActive }
   })
 
   const enabled = ready && Boolean(userId) && Boolean(settings?.reminderEnabled)
@@ -61,7 +62,7 @@ export default function useDailyReminder({ userId, settings, entries, onAdd, rea
     const check = async () => {
       const now = new Date()
       const today = localIsoDate(now)
-      const { entries: list } = latest.current
+      const { entries: list, pushActive: viaPush } = latest.current
       const rhythm = JSON.parse(scheduleKey)
       const lastDate = (list ?? []).reduce((max, entry) => (entry.date <= today && (!max || entry.date > max) ? entry.date : max), null)
       const due = shouldRemind({
@@ -75,7 +76,9 @@ export default function useDailyReminder({ userId, settings, entries, onAdd, rea
       })
       if (!due) return
       writeLast(userId, today)
-      const sent = await showSystemNotification()
+      // Abonné au push : la notification système vient du serveur ; ici seulement un toast si l'app est visible.
+      if (viaPush && document.visibilityState !== 'visible') return
+      const sent = viaPush ? false : await showSystemNotification()
       if (sent) return
       const { onAdd: addNow, show: toastNow } = latest.current
       toastNow("Pense à enregistrer ton poids aujourd'hui.", {

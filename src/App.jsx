@@ -10,6 +10,7 @@ import WeightPlanModal from './components/WeightPlanModal'
 import CelebrationSheet from './components/badges/CelebrationSheet'
 import GlassButton from './components/ui/GlassButton'
 import useDailyReminder from './hooks/useDailyReminder'
+import usePushReminders from './hooks/usePushReminders'
 import useScrollDirection from './hooks/useScrollDirection'
 import useBadgeCelebration from './hooks/useBadgeCelebration'
 import { useBlockingDialogOpen } from './hooks/dialogStack'
@@ -112,12 +113,21 @@ function App() {
     setIsModalOpen(true)
   }, [])
 
+  const push = usePushReminders({
+    userId,
+    settings,
+    db: sync.db,
+    ready: sync.hasLoaded && !sync.isLoading,
+  })
+
   useDailyReminder({
     userId,
     settings,
     entries: sync.entries,
     onAdd: openAddModal,
     ready: sync.hasLoaded && !sync.isLoading,
+    // Push actif sur cet appareil : le serveur envoie la notification, l'app se contente d'un toast.
+    pushActive: push.status === 'subscribed',
   })
 
   // Badges (calculés) + célébration des nouveaux, une seule fois par appareil.
@@ -315,6 +325,7 @@ function App() {
             settings={settings}
             updateSettings={updateSettings}
             onEditPlan={openPlanModal}
+            push={push}
           />
         )
       default:
@@ -332,6 +343,7 @@ function App() {
   }, [
     tab,
     sync,
+    push,
     settings,
     updateSettings,
     openPlanModal,
