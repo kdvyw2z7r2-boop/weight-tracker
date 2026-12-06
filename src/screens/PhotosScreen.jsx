@@ -84,7 +84,7 @@ const samePair = (a, b) =>
 function Header({ children = null }) {
   return (
     <div className="space-y-3">
-      <h2 className="text-[28px] font-bold leading-tight tracking-[-0.02em] text-text-primary">
+      <h2 className="screen-title">
         Photos
       </h2>
       {children}

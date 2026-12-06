@@ -110,8 +110,8 @@ function ProgressScreen({
   return (
     <section className="space-y-4">
       <div className="animate-fade-up">
-        <h2 className="text-[28px] font-bold leading-tight tracking-[-0.02em] text-text-primary">Progrès</h2>
-        <p className="mt-0.5 text-[13px] font-medium text-text-secondary">Analyse et objectifs</p>
+        <h2 className="screen-title">Progrès</h2>
+        <p className="screen-subtitle">Analyse et objectifs</p>
       </div>
 
       <div className="animate-fade-up animate-stagger-1">

@@ -25,7 +25,7 @@ function IOSSwitch({ checked, onChange, label }) {
       aria-label={label}
       onClick={() => onChange(!checked)}
       className={`press-button relative inline-flex h-[31px] w-[51px] shrink-0 items-center rounded-full border transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-        checked ? 'border-transparent bg-accent' : 'border-white/30 bg-white/25'
+        checked ? 'border-transparent bg-accent' : 'border-transparent bg-[#39393d]'
       }`}
     >
       <span
@@ -168,8 +168,8 @@ function SettingsScreen({ entriesApi, settings, updateSettings, onEditPlan }) {
   return (
     <section className="space-y-4">
       <div className="animate-fade-up">
-        <h2 className="text-[28px] font-bold leading-tight tracking-[-0.02em] text-text-primary">Réglages</h2>
-        <p className="mt-0.5 text-[13px] font-medium text-text-secondary">Profil et préférences</p>
+        <h2 className="screen-title">Réglages</h2>
+        <p className="screen-subtitle">Profil et préférences</p>
       </div>
 
       <div className="animate-fade-up animate-stagger-1">

@@ -12,3 +12,7 @@ export const CHART_COLORS = {
   text: 'var(--color-text-primary)',
   textSecondary: 'var(--color-text-secondary)',
 }
+
+/** Repères d'axe discrets et curseur vertical des infobulles (graphiques épurés). */
+export const AXIS_TICK = { fontSize: 11, fill: 'var(--color-axis)', fontWeight: 500 }
+export const CURSOR = { stroke: 'rgba(255,255,255,0.28)', strokeWidth: 1 }

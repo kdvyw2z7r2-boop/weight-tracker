@@ -38,8 +38,8 @@ function LogScreen({ entries, deleteEntries, onAdd, onPhotoPress, hasPhotoForDat
     <section className="space-y-4">
       <div className="animate-fade-up flex items-center justify-between">
         <div>
-          <h2 className="text-[28px] font-bold leading-tight tracking-[-0.02em] text-text-primary">Journal</h2>
-          <p className="mt-0.5 text-[13px] font-medium text-text-secondary">
+          <h2 className="screen-title">Journal</h2>
+          <p className="screen-subtitle">
             {visibleEntries.length} entrée{visibleEntries.length !== 1 ? 's' : ''}
           </p>
         </div>

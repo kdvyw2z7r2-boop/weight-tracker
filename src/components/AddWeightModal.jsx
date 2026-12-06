@@ -263,7 +263,7 @@ function AddWeightModal({
             inputMode="decimal"
             step="0.01"
             placeholder="0,0"
-            className="w-full border-b border-white/20 bg-transparent py-2 text-center text-[64px] font-extralight leading-none tracking-[-0.04em] tabular-nums text-text-primary outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none transition-colors duration-200 placeholder:text-text-secondary focus:border-accent"
+            className="w-full border-b border-white/20 bg-transparent py-2 text-center text-[64px] font-bold leading-none tracking-[-0.04em] tabular-nums text-text-primary outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none transition-colors duration-200 placeholder:text-text-secondary focus:border-accent"
             required
           />
           <p className="mt-2 text-center text-[15px] font-medium text-text-secondary">{unit}</p>

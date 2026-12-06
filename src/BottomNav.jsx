@@ -66,7 +66,7 @@ const tabs = [
 function BottomNav({ current, onChange }) {
   return (
     <nav className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-3 pb-[calc(12px+env(safe-area-inset-bottom,0px))]">
-      <div className="glass glass-bar pointer-events-auto mx-auto grid h-16 w-full max-w-md grid-cols-5 gap-1 p-1.5">
+      <div className="liquid-glass glass-bar pointer-events-auto mx-auto grid h-16 w-full max-w-md grid-cols-5 gap-0.5 p-1">
         {tabs.map((tab) => {
           const active = current === tab.id
           return (
@@ -75,12 +75,12 @@ function BottomNav({ current, onChange }) {
               type="button"
               onClick={() => onChange(tab.id)}
               aria-current={active ? 'page' : undefined}
-              className={`press-button flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-[22px] ${
-                active ? 'bg-white/14 text-text-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]' : 'text-text-secondary'
+              className={`press-button flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-full ${
+                active ? 'bg-white/12 text-accent-text' : 'text-text-primary'
               }`}
             >
-              <span className={active ? 'text-accent' : undefined}>{tab.icon()}</span>
-              <span className="text-[10px] font-medium">{tab.label}</span>
+              <span>{tab.icon()}</span>
+              <span className="text-[10px] font-semibold">{tab.label}</span>
             </button>
           )
         })}
