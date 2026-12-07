@@ -347,7 +347,7 @@ function SettingsScreen({ entriesApi, settings, updateSettings, onEditPlan, push
             max={230}
             decimals={0}
             format={(v) => String(Math.round(Number(v)))}
-            onCommit={(height) => updateSettings({ height })}
+            onCommit={(height) => updateSettings({ height, profileSetAt: settings.profileSetAt ?? Date.now() })}
           />
           <NumberField
             label={`Poids cible (${settings.unit})`}
@@ -356,7 +356,7 @@ function SettingsScreen({ entriesApi, settings, updateSettings, onEditPlan, push
             max={settings.unit === 'lbs' ? 550 : 250}
             decimals={1}
             format={formatWeight}
-            onCommit={(targetWeight) => updateSettings({ targetWeight })}
+            onCommit={(targetWeight) => updateSettings({ targetWeight, profileSetAt: settings.profileSetAt ?? Date.now() })}
           />
           <SegmentedControl
             ariaLabel="Unité"

@@ -14,8 +14,10 @@ import {
   pruneMarkers,
   sameTombstones,
   settingsForImport,
+  editEntryById,
   sortByDateDesc,
   updateSyncMarkers,
+  upsertEntryByDate,
 } from '../utils/syncMerge'
 import { createSaveQueue } from '../utils/saveQueue'
 import { createSingleFlight } from '../utils/singleFlight'
@@ -28,10 +30,10 @@ const USER_SETTINGS_PREFIX = 'wt_settings:'
 const USER_PHOTOS_PREFIX = 'wt_photos:'
 const USER_UNSYNCED_PREFIX = 'wt_unsynced:'
 const BACKGROUND_REFRESH_MIN_MS = 30 * 1000
+// Sans données locales : écran de chargement au plus ce délai, puis l'app (le cloud complète ensuite).
+const EMPTY_LOCAL_MAX_WAIT_MS = 1500
 
 export { defaultSettings }
-
-const round = (value) => Math.round(value * 100) / 100
 
 const photoUnavailableMessage = 'Photos indisponibles hors connexion au cloud.'
 
@@ -448,18 +450,39 @@ function useSync(userId) {
       const seqAtStart = persistSeqRef.current
       const isStale = () => persistSeqRef.current !== seqAtStart
 
-      if (!background) {
-        setIsLoading(true)
-        setHasLoaded(false)
-        setError('')
-      }
-
       const now = Date.now()
       const localEntries = readLocalEntries(userId)
       const localSettings = mergeSettings(readLocalSettings(userId), null, now)
       const localPhotos = readLocalPhotos(userId)
       // Données à afficher si le cloud échoue : le local, ou la fusion si elle a déjà eu lieu.
       let fallback = { entries: localEntries, settings: localSettings, photos: localPhotos }
+      const showLocal = () => {
+        setEntries(localEntries)
+        setSettings(localSettings)
+        photosRef.current = localPhotos
+        setPhotosByDate(localPhotos)
+        setHasLoaded(true)
+      }
+      let emptyLocalTimer = null
+
+      if (!background) {
+        // isLoading reste vrai jusqu'au cloud (rappels / badges attendent des données fiables),
+        // mais l'app affiche tout de suite les données locales : jamais bloquée hors ligne.
+        setIsLoading(true)
+        setError('')
+        const hasLocal =
+          localEntries.length > 0 ||
+          JSON.stringify(localSettings) !== JSON.stringify(defaultSettings) ||
+          Object.keys(localPhotos).length > 0
+        if (hasLocal) {
+          showLocal()
+        } else {
+          setHasLoaded(false)
+          emptyLocalTimer = window.setTimeout(() => {
+            if (!isStale()) showLocal()
+          }, EMPTY_LOCAL_MAX_WAIT_MS)
+        }
+      }
 
       try {
         const cloud = db ? await fetchSupabaseData(db, userId) : await fetchCloudData(userId)
@@ -533,6 +556,7 @@ function useSync(userId) {
         console.error('Cloud sync failed:', loadError)
       } finally {
         loadingRef.current = false
+        if (emptyLocalTimer) window.clearTimeout(emptyLocalTimer)
         if (!background) {
           setIsLoading(false)
           setHasLoaded(true)
@@ -698,17 +722,16 @@ function useSync(userId) {
         nextPhotos = uploaded ? { ...photosRef.current, [entry.date]: uploaded } : undefined
       }
 
-      await persist([...entries, createEntry(entry)], settings, nextPhotos)
+      // Une pesée par jour : une nouvelle pesée à une date déjà pesée remplace l'existante.
+      await persist(upsertEntryByDate(entries, createEntry(entry)), settings, nextPhotos)
     },
     [entries, settings, persist, uploadDailyPhoto],
   )
 
-  const updateEntry = useCallback(
+  /** Modifie une pesée ({ weight, note, date }) ; une autre pesée à la date cible est remplacée. */
+  const editEntry = useCallback(
     async (id, data) => {
-      const next = entries.map((entry) =>
-        entry.id === id ? { ...entry, ...data, weight: Number(data.weight ?? entry.weight) } : entry,
-      )
-      await persist(next, settings)
+      await persist(editEntryById(entries, id, data ?? {}), settings)
     },
     [entries, settings, persist],
   )
@@ -786,18 +809,6 @@ function useSync(userId) {
   const clearEntries = useCallback(async () => {
     await clearAllData()
   }, [clearAllData])
-
-  const getMovingAverage = useCallback(
-    (windowSize = 7) => {
-      const asc = [...entries].reverse()
-      return asc.map((entry, i) => {
-        const window = asc.slice(Math.max(0, i - windowSize + 1), i + 1)
-        const avg = window.reduce((sum, item) => sum + item.weight, 0) / window.length
-        return { date: entry.date, avg: round(avg) }
-      })
-    },
-    [entries],
-  )
 
   const hasPhotoForDate = useCallback(
     (date) => Boolean(photosByDate[date]?.storagePath),
@@ -891,13 +902,13 @@ function useSync(userId) {
       reload: loadData,
       refreshPhotoUrls,
       addEntry,
-      updateEntry,
+      editEntry,
+      updateEntry: editEntry,
       deleteEntry,
       deleteEntries,
       updateSettings,
       clearAllData,
       clearEntries,
-      getMovingAverage,
       uploadDailyPhoto,
       deleteDailyPhoto,
       hasPhotoForDate,
@@ -926,13 +937,12 @@ function useSync(userId) {
       loadData,
       refreshPhotoUrls,
       addEntry,
-      updateEntry,
+      editEntry,
       deleteEntry,
       deleteEntries,
       updateSettings,
       clearAllData,
       clearEntries,
-      getMovingAverage,
       uploadDailyPhoto,
       deleteDailyPhoto,
       hasPhotoForDate,

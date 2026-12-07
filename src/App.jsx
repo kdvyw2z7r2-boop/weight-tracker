@@ -15,6 +15,7 @@ import useScrollDirection from './hooks/useScrollDirection'
 import useBadgeCelebration from './hooks/useBadgeCelebration'
 import { useBlockingDialogOpen } from './hooks/dialogStack'
 import useSync from './hooks/useSync'
+import useChallengeStats from './hooks/useChallengeStats'
 import { useToast } from './hooks/useToast'
 import useUserId from './hooks/useUserId'
 import { fetchPhotoBlob, PhotoUnavailableError } from './utils/fetchImage'
@@ -79,7 +80,6 @@ function App() {
   const [tab, setTab] = useState('dashboard')
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isPlanModalOpen, setIsPlanModalOpen] = useState(false)
-  const [planModalDismissed, setPlanModalDismissed] = useState(false)
   const [photoViewerItem, setPhotoViewerItem] = useState(null)
   const [timelapseOpen, setTimelapseOpen] = useState(false)
   const [photoFlow, setPhotoFlow] = useState(null)
@@ -91,18 +91,13 @@ function App() {
 
   const { settings, updateSettings } = sync
   const latest = sync.entries[0]
-  const canConfigurePlan = Boolean(latest && settings.targetWeight && latest.weight > settings.targetWeight)
-  const shouldAutoOpenPlan =
-    canConfigurePlan &&
-    !settings.planSetupComplete &&
-    settings.weeklyPace == null &&
-    !planModalDismissed &&
-    (tab === 'progress' || tab === 'dashboard')
+  // Stats du défi (source unique), transmises aux écrans.
+  const stats = useChallengeStats(sync)
 
+  // Le plan ne s'ouvre plus tout seul : uniquement à la demande (Définir / Modifier un plan).
   const openPlanModal = useCallback(() => setIsPlanModalOpen(true), [])
   const closePlanModal = () => {
     setIsPlanModalOpen(false)
-    setPlanModalDismissed(true)
     if (!settings.planSetupComplete && settings.weeklyPace == null) {
       updateSettings({ planSetupComplete: true })
     }
@@ -279,6 +274,7 @@ function App() {
         return (
           <LogScreen
             {...sync}
+            stats={stats}
             unit={settings.unit}
             onAdd={() => openAddModal()}
             onPhotoPress={handlePhotoPress}
@@ -290,6 +286,7 @@ function App() {
           <PhotosScreen
             entries={sync.entries}
             settings={settings}
+            stats={stats}
             photosByDate={sync.photosByDate}
             isSupabaseConfigured={sync.isSupabaseConfigured}
             focusDate={photoFocusDate}
@@ -311,6 +308,7 @@ function App() {
           <ProgressScreen
             entries={sync.entries}
             settings={settings}
+            stats={stats}
             onEditPlan={openPlanModal}
             measurements={sync.measurements}
             onSaveMeasurement={sync.saveMeasurement}
@@ -323,6 +321,7 @@ function App() {
           <SettingsScreen
             entriesApi={sync}
             settings={settings}
+            stats={stats}
             updateSettings={updateSettings}
             onEditPlan={openPlanModal}
             push={push}
@@ -333,7 +332,7 @@ function App() {
           <DashboardScreen
             entries={sync.entries}
             settings={settings}
-            movingAverage={sync.getMovingAverage(7)}
+            stats={stats}
             onAdd={() => openAddModal()}
             onEditPlan={openPlanModal}
             reviewData={{ photosByDate: sync.photosByDate, measurements: sync.measurements, badges, userId }}
@@ -362,9 +361,11 @@ function App() {
     refreshPhotoUrls,
     badges,
     userId,
+    stats,
   ])
 
-  if (sync.isLoading || !sync.hasLoaded) {
+  // Données locales affichées tout de suite ; écran de chargement seulement sans données locales (≤ 1,5 s).
+  if (!sync.hasLoaded) {
     return <LoadingScreen error={sync.error} onRetry={sync.reload} />
   }
 
@@ -432,13 +433,13 @@ function App() {
       />
       <CelebrationSheet
         badges={
-          blockingDialogOpen || isModalOpen || photoFlow || isPlanModalOpen || shouldAutoOpenPlan ? [] : toCelebrate
+          blockingDialogOpen || isModalOpen || photoFlow || isPlanModalOpen ? [] : toCelebrate
         }
         onDismiss={dismissCelebration}
       />
       <WeightPlanModal
-        key={`plan-${settings.weeklyPace ?? 'new'}-${isPlanModalOpen || shouldAutoOpenPlan}`}
-        isOpen={isPlanModalOpen || shouldAutoOpenPlan}
+        key={`plan-${settings.weeklyPace ?? 'new'}-${isPlanModalOpen}`}
+        isOpen={isPlanModalOpen}
         onClose={closePlanModal}
         onSave={updateSettings}
         onRemove={() =>

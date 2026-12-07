@@ -1,6 +1,7 @@
 import { addWeeks, endOfWeek, format, isMonday, parseISO, startOfWeek } from 'date-fns'
 import { longestStreak } from './badges'
 import { resolveChallengeStart } from './challenge'
+import { resolveGoalDirection, scheduleAdherence } from './challengeStats'
 import { MEASUREMENT_ZONES, listMeasurements, normalizeMeasurement } from './measurements'
 
 const WEEK = { weekStartsOn: 1 }
@@ -59,7 +60,7 @@ function weekPhoto(photos, start, end) {
 }
 
 /** Bilan d'une semaine (lundi `weekStart` → dimanche), null-safe. */
-export function weeklyReview({ entries = [], settings = {}, photos = null, measurements = null, badges = [], weekStart }) {
+export function weeklyReview({ entries = [], settings = {}, photos = null, measurements = null, badges = [], weekStart, now = new Date() }) {
   const start = weekStart
   const end = format(endOfWeek(parseISO(weekStart), WEEK), ISO)
   const prevStart = shiftWeek(weekStart, -1)
@@ -72,11 +73,18 @@ export function weeklyReview({ entries = [], settings = {}, photos = null, measu
   const deltaAvg = avg != null && prevAvg != null ? round2(avg - prevAvg) : null
   const days = weekEntries.map((entry) => entry.date)
 
-  // Repli : la plus ancienne pesée (entries est en ordre DESC, ne pas prendre entries[0]).
-  const oldest = entries.reduce((min, entry) => (!min || entry.date < min.date ? entry : min), null)
-  const reference = resolveChallengeStart(settings, entries)?.startWeight ?? oldest?.weight ?? null
-  const goalIsLoss = reference == null || Number(settings.targetWeight) <= reference
-  const planPace = settings.weeklyPace ? (goalIsLoss ? -1 : 1) * Number(settings.weeklyPace) : null
+  // Sens de l'objectif : règle unique (challengeStats) ; null sans objectif renseigné.
+  const direction = resolveGoalDirection(settings, entries)
+  const planPace = settings.weeklyPace ? (direction === 'gain' ? 1 : -1) * Number(settings.weeklyPace) : null
+  // Régularité selon le rythme de pesée (pesées prévues de la semaine, bornées au défi et à aujourd'hui).
+  const challengeStart = resolveChallengeStart(settings, entries)?.startDate ?? null
+  const adherence = scheduleAdherence({
+    schedule: settings.weighInSchedule,
+    entries,
+    from: challengeStart && challengeStart > start ? challengeStart : start,
+    to: end,
+    now,
+  })
 
   return {
     start,
@@ -88,7 +96,8 @@ export function weeklyReview({ entries = [], settings = {}, photos = null, measu
     daysLogged: new Set(days).size,
     pace: deltaAvg,
     planPace,
-    goalIsLoss,
+    direction,
+    adherence,
     bestStreak: longestStreak(days).length,
     photo: weekPhoto(photos, start, end),
     badgesEarned: (badges ?? []).filter((badge) => badge.earned && badge.earnedAt && inRange(badge.earnedAt, start, end)),

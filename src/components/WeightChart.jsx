@@ -66,9 +66,10 @@ function ToggleChip({ pressed, onClick, swatch, children }) {
 
 /**
  * Évolution du poids, épurée façon Santé : courbe lissée accent + dégradé, dernier point mis en valeur,
- * 2–3 lignes de grille, objectif en filet fin ; moyenne 7 j et plan en lignes discrètes activables.
+ * 2–3 lignes de grille, objectif en filet fin ; tendance (EMA, useChallengeStats) et plan en lignes
+ * discrètes activables. `isGood(delta)` colore l'écart selon le sens de l'objectif.
  */
-function WeightChart({ data, movingAverage = [], targetWeight, unit = 'kg', plan = null }) {
+function WeightChart({ data, trend = [], targetWeight, unit = 'kg', plan = null, isGood = () => null }) {
   const reducedMotion = usePrefersReducedMotion()
   const [period, setPeriod] = useState('30d')
   const [showAvg, setShowAvg] = useState(false)
@@ -79,7 +80,7 @@ function WeightChart({ data, movingAverage = [], targetWeight, unit = 'kg', plan
     const cutoff = selected.days ? daysAgoIso(selected.days) : null
     const history = cutoff ? data.filter((entry) => entry.date >= cutoff) : data
     if (!history.length) return null
-    const avgByDate = new Map(movingAverage.map((item) => [item.date, item.avg]))
+    const avgByDate = new Map(trend.map((item) => [item.date, Math.round(item.trend * 100) / 100]))
     const byDate = new Map(
       history.map((entry) => [
         entry.date,
@@ -125,9 +126,10 @@ function WeightChart({ data, movingAverage = [], targetWeight, unit = 'kg', plan
       delta: last.weight - first.weight,
       goalVisible,
     }
-  }, [data, movingAverage, plan, selected, showAvg, showPlan, targetWeight])
+  }, [data, trend, plan, selected, showAvg, showPlan, targetWeight])
 
-  const deltaTone = !model || Math.abs(model.delta) < 0.05 ? 'text-text-secondary' : model.delta < 0 ? 'text-good-text' : 'text-danger-text'
+  const good = model ? isGood(model.delta) : null
+  const deltaTone = good === true ? 'text-good-text' : good === false ? 'text-danger-text' : 'text-text-secondary'
   const deltaLabel = model
     ? `${model.delta > 0 ? '+' : model.delta < 0 ? '−' : ''}${formatWeightWithUnit(Math.abs(model.delta), unit)}`
     : null
@@ -266,7 +268,7 @@ function WeightChart({ data, movingAverage = [], targetWeight, unit = 'kg', plan
 
       <div className="-mb-2 mt-1 flex flex-wrap items-center gap-1" role="group" aria-label="Courbes secondaires">
         <ToggleChip pressed={showAvg} onClick={() => setShowAvg((value) => !value)} swatch={AVG_STROKE}>
-          Moyenne 7 j
+          Tendance
         </ToggleChip>
         {plan ? (
           <ToggleChip pressed={showPlan} onClick={() => setShowPlan((value) => !value)} swatch={PLAN_STROKE}>

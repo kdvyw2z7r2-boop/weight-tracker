@@ -181,21 +181,3 @@ export function computeWeeklyRates(entries, plan) {
 
   return weeks
 }
-
-export function computeActualRates(entries, startDate) {
-  if (entries.length < 2 || !startDate) {
-    return { currentRate: null, overallRate: null }
-  }
-
-  const sorted = [...entries].sort((a, b) => (a.date > b.date ? -1 : 1))
-  const latest = sorted[0]
-  const previous = sorted[1]
-  const daysBetween = Math.max(1, differenceInCalendarDays(parseISO(latest.date), parseISO(previous.date)))
-  const currentRate = Number(((previous.weight - latest.weight) / daysBetween * 7).toFixed(2))
-
-  const first = sorted.at(-1)
-  const totalDays = Math.max(1, differenceInCalendarDays(parseISO(latest.date), parseISO(first.date)))
-  const overallRate = Number(((first.weight - latest.weight) / totalDays * 7).toFixed(2))
-
-  return { currentRate, overallRate }
-}

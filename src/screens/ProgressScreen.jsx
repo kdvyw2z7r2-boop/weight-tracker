@@ -6,11 +6,9 @@ import SegmentedControl from '../components/ui/SegmentedControl'
 import useAnimatedNumber from '../hooks/useAnimatedNumber'
 import { daysAgoIso } from '../utils/dates'
 import { formatDatePlanShort } from '../utils/locale'
-import { projectGoalDate } from '../utils/projection'
 import {
   BMI_GAUGE_MAX,
   BMI_ZONES,
-  getBmi,
   getBmiCategory,
   getBmiHistory,
   getBmiMarkerPercent,
@@ -19,7 +17,6 @@ import {
   getBmiZoneWidths,
 } from '../utils/stats'
 import {
-  computeActualRates,
   computeWeightPlan,
   getNextCheckpoint,
   resolvePlanAnchor,
@@ -44,6 +41,7 @@ function formatBmi(value) {
 function ProgressScreen({
   entries,
   settings,
+  stats,
   onEditPlan,
   // Mensurations / badges (sections ajoutées en bas de l'écran).
   measurements = [],
@@ -64,10 +62,13 @@ function ProgressScreen({
   const minWeight = weights.length ? Math.min(...weights) : 0
   const avgWeight = weights.length ? weights.reduce((a, b) => a + b, 0) / weights.length : 0
 
-  const projectedIso = projectGoalDate(filteredEntries, settings.targetWeight).date
+  // Date estimée : une seule source (tendance du défi, cf. challengeStats).
+  const projectedIso = stats.eta.date
   const projectedDate = projectedIso ? projectedIso.split('-').reverse().join('/') : null
 
-  const latestBmi = getBmi(entries[0]?.weight, settings.height, settings.unit)
+  // Taille jamais renseignée : pas d'IMC (pas de 178 cm par défaut).
+  const height = stats.profileComplete ? settings.height : 0
+  const latestBmi = stats.bmi
   const bmiRounded = latestBmi != null ? Number(latestBmi.toFixed(1)) : null
   const bmiCategory = getBmiCategory(bmiRounded)
   const animatedBmi = useAnimatedNumber(bmiRounded ?? 0, 800)
@@ -75,13 +76,13 @@ function ProgressScreen({
   const bmiZoneWidths = getBmiZoneWidths(BMI_GAUGE_MAX)
 
   const bmiHistory = useMemo(
-    () => getBmiHistory(filteredEntries, settings.height, settings.unit),
-    [filteredEntries, settings.height, settings.unit],
+    () => getBmiHistory(filteredEntries, height, settings.unit),
+    [filteredEntries, height, settings.unit],
   )
   const bmiMovingAverage = useMemo(() => getBmiMovingAverage(bmiHistory, 7), [bmiHistory])
   const bmiStats = useMemo(
-    () => getBmiStats(filteredEntries, settings.height, settings.unit),
-    [filteredEntries, settings.height, settings.unit],
+    () => getBmiStats(filteredEntries, height, settings.unit),
+    [filteredEntries, height, settings.unit],
   )
 
   const bmiDeltaLabel =
@@ -90,7 +91,13 @@ function ProgressScreen({
       : `${bmiStats.delta > 0 ? '+' : ''}${formatBmi(bmiStats.delta)}`
 
   const bmiDeltaColor =
-    bmiStats.delta == null ? 'text-text-tertiary' : bmiStats.delta <= 0 ? 'text-good-text' : 'text-danger-text'
+    bmiStats.delta == null
+      ? 'text-text-tertiary'
+      : stats.isGood(bmiStats.delta) === true
+        ? 'text-good-text'
+        : stats.isGood(bmiStats.delta) === false
+          ? 'text-danger-text'
+          : 'text-text-primary'
 
   // Plan section
   const anchor = useMemo(() => resolvePlanAnchor(settings, entries), [settings, entries])
@@ -105,7 +112,8 @@ function ProgressScreen({
   }, [settings.weeklyPace, settings.targetWeight, anchor])
 
   const nextCheckpoint = getNextCheckpoint(plan)
-  const { currentRate } = computeActualRates(entries, anchor?.startDate)
+  // Rythme mesuré : pente de la tendance (14–28 j), null tant qu'il n'y a pas assez de pesées.
+  const currentRate = stats.pace ? Math.abs(stats.pace.perWeek) : null
 
   return (
     <section className="space-y-4">
@@ -152,7 +160,7 @@ function ProgressScreen({
           </div>
         </div>
 
-        {settings.height > 0 && bmiStats.count > 0 ? (
+        {height > 0 && bmiStats.count > 0 ? (
           <div className="mt-5 flex items-center border-t border-white/10 pt-4">
             <div className="stat-row-item border-r border-white/10">
               <span className="stat-row-value text-text-primary">{formatBmi(bmiStats.min)}</span>
@@ -167,14 +175,14 @@ function ProgressScreen({
               <span className="stat-row-label">Évolution</span>
             </div>
           </div>
-        ) : settings.height <= 0 ? (
+        ) : height <= 0 ? (
           <p className="mt-4 text-[13px] text-text-secondary">
             Renseignez votre taille dans les paramètres pour suivre l&apos;évolution de l&apos;IMC.
           </p>
         ) : null}
       </GlassCard>
 
-      {settings.height > 0 ? (
+      {height > 0 ? (
         <GlassCard className="animate-fade-up animate-stagger-3 p-5">
           <p className="mb-4 text-[15px] font-semibold text-text-primary">Évolution de l&apos;IMC</p>
           <BmiChart data={bmiHistory} movingAverage={bmiMovingAverage} />
@@ -218,7 +226,7 @@ function ProgressScreen({
               <div>
                 <p className="text-[15px] font-medium text-text-primary">Rythme cible</p>
                 <p className="mt-0.5 text-[13px] text-text-secondary">
-                  {currentRate != null && currentRate > 0
+                  {currentRate != null && stats.isGood(stats.pace.perWeek)
                     ? `Actuel : ${formatPace(currentRate, settings.unit)}`
                     : 'Pas encore de données'}
                 </p>

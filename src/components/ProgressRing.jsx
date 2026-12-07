@@ -4,16 +4,15 @@ import { formatDateShort } from '../utils/locale'
 import { formatWeight, formatWeightWithUnit } from '../utils/format'
 import { CHART_COLORS as C } from '../utils/chartColors'
 
-function ProgressRing({ startWeight, startDate, currentWeight, targetWeight, unit, entriesCount = 0 }) {
+/** `progressPct` (0–100, orienté selon l'objectif) vient de useChallengeStats. */
+function ProgressRing({ startWeight, startDate, currentWeight, targetWeight, unit, progressPct = null, entriesCount = 0 }) {
   const size = 160
   const radius = size / 2
   const stroke = 8
   const normalizedRadius = radius - stroke * 0.5
   const circumference = normalizedRadius * 2 * Math.PI
   const hasEnoughEntries = entriesCount >= 2
-  const denom = startWeight - targetWeight
-  const rawProgress = hasEnoughEntries && denom !== 0 ? ((startWeight - currentWeight) / denom) * 100 : 0
-  const progress = Math.max(0, Math.min(100, rawProgress))
+  const progress = hasEnoughEntries ? Math.max(0, Math.min(100, progressPct ?? 0)) : 0
   const animatedProgress = useAnimatedNumber(progress, 900)
   const strokeDashoffset = circumference - (animatedProgress / 100) * circumference
   const isPositiveProgress = progress > 0

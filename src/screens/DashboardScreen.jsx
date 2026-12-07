@@ -5,29 +5,19 @@ import WeightChart from '../components/WeightChart'
 import NextWeighInCard from '../components/NextWeighInCard'
 import WeeklyReviewCard from '../components/review/WeeklyReviewCard'
 import useAnimatedNumber from '../hooks/useAnimatedNumber'
-import { getChallengeEntries, resolveChallengeStart } from '../utils/challenge'
 import { formatDateLong, formatDateShort } from '../utils/locale'
-import {
-  getBmi,
-  getCurrentStreak,
-  getMonthVariation,
-} from '../utils/stats'
 import { computeWeightPlan, resolvePlanAnchor } from '../utils/weightPlan'
-import { formatPace, formatWeight, formatWeightWithUnit } from '../utils/format'
+import { formatDelta, formatPace, formatWeight, formatWeightWithUnit } from '../utils/format'
 
-function DashboardScreen({ entries, settings, movingAverage, onAdd, onEditPlan, reviewData = null }) {
+const toneClass = (good, { good: g, bad, neutral }) => (good === true ? g : good === false ? bad : neutral)
+
+function DashboardScreen({ entries, settings, stats, onAdd, onEditPlan, reviewData = null }) {
   const latest = entries[0]
   const previous = entries[1]
   const delta = latest && previous ? latest.weight - previous.weight : null
-  const challengeEntries = useMemo(
-    () => getChallengeEntries(entries, settings.challengeStartDate),
-    [entries, settings.challengeStartDate],
-  )
-  const challengeStart = resolveChallengeStart(settings, entries)
-  const startWeight = challengeStart?.startWeight ?? latest?.weight ?? settings.targetWeight
-  const monthVariation = getMonthVariation(entries)
-  const streak = getCurrentStreak(entries)
-  const bmi = latest ? getBmi(latest.weight, settings.height, settings.unit) : null
+  const fromStart = stats.deltaFromStart.raw
+  const streak = stats.streak
+  const bmi = stats.bmi
   const animatedWeight = useAnimatedNumber(latest?.weight ?? 0, 800)
 
   const weightPlan = useMemo(() => {
@@ -42,7 +32,7 @@ function DashboardScreen({ entries, settings, movingAverage, onAdd, onEditPlan, 
     })
   }, [settings, entries])
 
-  const entriesAsc = useMemo(() => [...challengeEntries].reverse(), [challengeEntries])
+  const entriesAsc = stats.entriesInChallenge
 
   const deltaLabel =
     entries.length === 0
@@ -51,15 +41,19 @@ function DashboardScreen({ entries, settings, movingAverage, onAdd, onEditPlan, 
         ? '—'
         : `${delta > 0 ? '▲' : '▼'} ${formatWeightWithUnit(Math.abs(delta), settings.unit)}`
 
-  const monthVarLabel =
-    monthVariation === null
-      ? '—'
-      : `${monthVariation > 0 ? '+' : ''}${formatWeightWithUnit(monthVariation, settings.unit)}`
+  const fromStartLabel = stats.hasTrend ? formatDelta(fromStart, settings.unit) : '—'
 
   const displayWeight = latest ? formatWeight(animatedWeight) : '—'
 
-  const deltaTone = delta === null ? 'badge-tone-neutral' : delta <= 0 ? 'badge-tone-good' : 'badge-tone-bad'
-  const monthTone = monthVariation === null ? 'text-text-tertiary' : monthVariation <= 0 ? 'text-good-text' : 'text-danger-text'
+  // Couleurs selon le sens de l'objectif (prise de poids : une hausse est une bonne nouvelle).
+  const deltaTone = toneClass(stats.isGood(delta), {
+    good: 'badge-tone-good',
+    bad: 'badge-tone-bad',
+    neutral: 'badge-tone-neutral',
+  })
+  const fromStartTone = stats.hasTrend
+    ? toneClass(stats.isGood(fromStart), { good: 'text-good-text', bad: 'text-danger-text', neutral: 'text-text-primary' })
+    : 'text-text-tertiary'
 
   return (
     <section className="space-y-3">
@@ -95,8 +89,8 @@ function DashboardScreen({ entries, settings, movingAverage, onAdd, onEditPlan, 
             <span className="text-[12px] font-medium text-text-secondary">IMC</span>
           </GlassCard>
           <GlassCard size="sm" className="px-3 py-3">
-            <span className={`block text-[17px] font-semibold tabular-nums ${monthTone}`}>{monthVarLabel}</span>
-            <span className="text-[12px] font-medium text-text-secondary">Ce mois</span>
+            <span className={`block text-[17px] font-semibold tabular-nums ${fromStartTone}`}>{fromStartLabel}</span>
+            <span className="text-[12px] font-medium text-text-secondary">Depuis le départ</span>
           </GlassCard>
           <GlassCard size="sm" className="px-3 py-3">
             <span className="block text-[17px] font-semibold tabular-nums text-streak">
@@ -119,14 +113,24 @@ function DashboardScreen({ entries, settings, movingAverage, onAdd, onEditPlan, 
         </GlassCard>
       ) : (
         <>
-          <ProgressRing
-            startWeight={startWeight}
-            startDate={challengeStart?.startDate}
-            currentWeight={latest.weight}
-            targetWeight={settings.targetWeight}
-            unit={settings.unit}
-            entriesCount={settings.challengeStartDate ? challengeEntries.length + 1 : entries.length}
-          />
+          {stats.goal && stats.start ? (
+            <ProgressRing
+              startWeight={stats.start.weight}
+              startDate={stats.start.date}
+              currentWeight={stats.current.weight}
+              targetWeight={stats.goal.target}
+              unit={settings.unit}
+              progressPct={stats.progressPct}
+              entriesCount={stats.entriesInChallenge.length}
+            />
+          ) : (
+            <GlassCard className="animate-fade-up animate-stagger-2 px-5 py-4">
+              <p className="text-[15px] font-semibold text-text-primary">Pas encore d’objectif</p>
+              <p className="mt-1 text-[13px] text-text-secondary">
+                Renseigne ta taille et ton poids cible dans Réglages pour suivre ta progression.
+              </p>
+            </GlassCard>
+          )}
 
           <GlassCard className="animate-fade-up animate-stagger-3 p-5">
             <div className="mb-3 flex items-center justify-between gap-3">
@@ -154,8 +158,9 @@ function DashboardScreen({ entries, settings, movingAverage, onAdd, onEditPlan, 
             </div>
             <WeightChart
               data={entriesAsc}
-              movingAverage={movingAverage}
-              targetWeight={settings.targetWeight}
+              trend={stats.trend.series}
+              targetWeight={stats.goal?.target ?? null}
+              isGood={stats.isGood}
               unit={settings.unit}
               plan={weightPlan}
             />

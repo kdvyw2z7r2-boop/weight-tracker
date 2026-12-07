@@ -1,4 +1,5 @@
 import { addDays, differenceInCalendarDays, parseISO } from 'date-fns'
+import { isGoodChange } from './challengeStats'
 
 /**
  * @typedef {{ date: string, url: string|null, storagePath: string, weight: number|null }} PhotoItem
@@ -143,13 +144,14 @@ export function pairForJournalDate(photos, date, currentPair) {
   return { before: keep, after: photo }
 }
 
-export function pairStats(pair, { goalIsLoss }) {
+/** Écart entre deux photos ; `direction` = sens de l'objectif ('loss' | 'gain' | 'maintain' | null). */
+export function pairStats(pair, { direction = null } = {}) {
   const { before, after } = pair
   if (!before) return { days: null, delta: null, isGood: null }
   const days = after ? dayGap(after.date, before.date) : null
   const hasWeights = after && before.weight != null && after.weight != null
   const delta = hasWeights ? Math.round((after.weight - before.weight) * 100) / 100 : null
-  const isGood = delta === null || delta === 0 ? null : goalIsLoss ? delta < 0 : delta > 0
+  const isGood = delta === null ? null : isGoodChange(delta, direction)
   return { days, delta, isGood }
 }
 

@@ -7,7 +7,7 @@ import PhotoTimeline from "../components/photos/PhotoTimeline";
 import GlassButton from "../components/ui/GlassButton";
 import GlassCard from "../components/ui/GlassCard";
 import SegmentedControl from "../components/ui/SegmentedControl";
-import { resolveChallengeStart, todayIso } from "../utils/challenge";
+import { todayIso } from "../utils/challenge";
 import { formatDays, formatDelta } from "../utils/format";
 import { formatDateCompact, formatDateEntry } from "../utils/locale";
 import {
@@ -114,6 +114,7 @@ function CameraIllustration() {
 function PhotosScreen({
   entries,
   settings,
+  stats: challengeStats,
   photosByDate,
   isSupabaseConfigured,
   focusDate = null,
@@ -168,15 +169,8 @@ function PhotosScreen({
     [photos, ctx],
   );
 
-  const goalIsLoss = useMemo(() => {
-    const startWeight =
-      resolveChallengeStart(settings, entries)?.startWeight ??
-      entries[0]?.weight;
-    if (settings.targetWeight == null || startWeight == null) return true;
-    return settings.targetWeight < startWeight;
-  }, [settings, entries]);
-
-  const stats = pair ? pairStats(pair, { goalIsLoss }) : null;
+  // Sens de l'objectif : source unique (useChallengeStats).
+  const stats = pair ? pairStats(pair, { direction: challengeStats?.goal?.direction ?? null }) : null;
 
   const changeMode = useCallback((next) => {
     setMode(next);

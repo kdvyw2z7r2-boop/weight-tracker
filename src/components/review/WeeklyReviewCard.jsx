@@ -6,6 +6,7 @@ import { formatDelta, formatPace, formatWeightWithUnit } from '../../utils/forma
 import { formatCmDelta } from '../../utils/measurements'
 import { fr } from '../../utils/locale'
 import { defaultReviewWeek, shiftWeek, weekBounds, weeklyReview } from '../../utils/weeklyReview'
+import { isGoodChange } from '../../utils/challengeStats'
 
 const MAX_WEEKS_BACK = 11 // 12 semaines navigables, semaine courante incluse
 const DISMISS_PREFIX = 'wt_review_dismissed:'
@@ -79,13 +80,9 @@ function WeeklyReviewCard({ entries, settings, photosByDate, measurements, badge
         ? 'Semaine dernière'
         : `Semaine du ${shortDay(weekStart)}`
 
-  const goodDirection = (delta) => (review.goalIsLoss ? delta < 0 : delta > 0)
-  const deltaTone =
-    review.deltaAvg == null || review.deltaAvg === 0
-      ? 'text-text-secondary'
-      : goodDirection(review.deltaAvg)
-        ? 'text-good-text'
-        : 'text-danger-text'
+  const goodDirection = (delta) => isGoodChange(delta, review.direction) === true
+  const deltaGood = isGoodChange(review.deltaAvg, review.direction)
+  const deltaTone = deltaGood === true ? 'text-good-text' : deltaGood === false ? 'text-danger-text' : 'text-text-secondary'
 
   const dismissRecap = () => {
     writeDismissed(userId, defaultWeek)
@@ -137,7 +134,7 @@ function WeeklyReviewCard({ entries, settings, photosByDate, measurements, badge
             ) : null}
           </Row>
           <Row label="Pesées">
-            {review.daysLogged}/7
+            {review.adherence.expected > 0 ? `${review.adherence.done}/${review.adherence.expected}` : review.daysLogged}
             {review.bestStreak > 1 ? (
               <span className="block text-[12px] font-medium text-streak">Série de {review.bestStreak} jours</span>
             ) : null}

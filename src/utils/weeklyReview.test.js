@@ -49,6 +49,17 @@ describe('weeklyReview', () => {
     expect(review.planPace).toBe(-0.5)
   })
 
+  it('pesées selon le rythme (lun/mer/ven) et sens de l’objectif', () => {
+    const list = entries([['2026-11-23', 81], ['2026-11-24', 80.8], ['2026-11-27', 80.5]])
+    const lmv = { ...settings, weighInSchedule: { mode: 'weekdays', days: [1, 3, 5], every: 2, time: '08:00' } }
+    const review = weeklyReview({ entries: list, settings: lmv, weekStart: '2026-11-23', now: new Date(2026, 11, 7) })
+    expect(review.adherence).toEqual({ expected: 3, done: 2 })
+    expect(review.direction).toBe('loss')
+    const gain = weeklyReview({ entries: list, settings: { ...lmv, targetWeight: 90 }, weekStart: '2026-11-23' })
+    expect(gain.direction).toBe('gain')
+    expect(gain.planPace).toBe(0.5)
+  })
+
   it('semaine sans pesée → valeurs null, sans erreur', () => {
     const review = weeklyReview({ entries: entries([['2026-11-02', 80]]), settings, weekStart: '2026-11-23' })
     expect(review).toMatchObject({ avg: null, prevAvg: null, deltaAvg: null, count: 0, daysLogged: 0, bestStreak: 0, photo: null, measurementDelta: null })

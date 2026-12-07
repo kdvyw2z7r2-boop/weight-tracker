@@ -8,7 +8,7 @@ import { formatMonthYear } from '../utils/locale'
 
 const UNDO_DELAY_MS = 5000
 
-function LogScreen({ entries, deleteEntries, onAdd, onPhotoPress, hasPhotoForDate, unit }) {
+function LogScreen({ entries, stats, deleteEntries, onAdd, onPhotoPress, hasPhotoForDate, unit }) {
   const { show, dismiss } = useToast()
   const { pendingIds, schedule, undo } = usePendingDelete(deleteEntries, UNDO_DELAY_MS, dismiss)
 
@@ -70,6 +70,7 @@ function LogScreen({ entries, deleteEntries, onAdd, onPhotoPress, hasPhotoForDat
                 hasPhoto={hasPhotoForDate?.(entry.date)}
                 unit={unit}
                 index={index}
+                isGood={stats?.isGood}
               />
             ))}
           </div>

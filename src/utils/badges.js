@@ -1,4 +1,5 @@
 import { resolveChallengeStart } from './challenge'
+import { isProfileSet, resolveGoalDirection } from './challengeStats'
 import { listMeasurements, measurementProgress, normalizeMeasurement } from './measurements'
 
 const LOSS_TIERS = [
@@ -75,10 +76,13 @@ export function computeBadges({ entries = [], settings = {}, photos = null, meas
   const start = resolveChallengeStart(settings, entries)
   const since = start ? asc.filter((entry) => entry.date >= start.startDate) : []
   const latest = since[since.length - 1] ?? null
-  const lossAt = (entry) => start.startWeight - entry.weight
+  // Paliers « poids » (ids loss-* stables) = progrès dans le sens de l'objectif : kilos perdus,
+  // ou pris pour un objectif de prise de poids.
+  const isGain = resolveGoalDirection(settings, entries) === 'gain'
+  const lossAt = (entry) => (isGain ? entry.weight - start.startWeight : start.startWeight - entry.weight)
 
   const target = Number(settings.targetWeight)
-  const goalSpan = start && Number.isFinite(target) ? target - start.startWeight : 0
+  const goalSpan = start && isProfileSet(settings) && Number.isFinite(target) ? target - start.startWeight : 0
   const goalPercentAt = (entry) => (goalSpan ? ((entry.weight - start.startWeight) / goalSpan) * 100 : 0)
 
   const streak = longestStreak(asc.map((entry) => entry.date))
@@ -101,8 +105,8 @@ export function computeBadges({ entries = [], settings = {}, photos = null, meas
     switch (badge.category) {
       case 'loss': {
         const threshold = badge.tier[unit]
-        title = `−${threshold} ${unit}`
-        description = `${threshold} ${unit} perdus depuis le départ du défi`
+        title = `${isGain ? '+' : '−'}${threshold} ${unit}`
+        description = `${threshold} ${unit} ${isGain ? 'pris' : 'perdus'} depuis le départ du défi`
         if (start) earnedAt = firstDate(since, (entry) => lossAt(entry) >= threshold - EPSILON)
         progress = { current: latest ? Math.max(0, round1(lossAt(latest))) : 0, target: threshold, unit }
         break

@@ -72,7 +72,17 @@ describe('computeBadges — objectif', () => {
     const list = entries([['2026-10-01', 60], ['2026-10-10', 70]])
     const b = byId(computeBadges({ entries: list, settings: { ...base, targetWeight: 70 }, today: '2026-10-10' }))
     expect(b['goal-100'].earnedAt).toBe('2026-10-10')
-    expect(b['loss-1'].earned).toBe(false)
+    // Paliers de poids orientés vers l'objectif : +10 kg pris.
+    expect(b['loss-1'].title).toBe('+1 kg')
+    expect(b['loss-10'].earnedAt).toBe('2026-10-10')
+    expect(b['loss-15'].earned).toBe(false)
+  })
+
+  it('objectif jamais renseigné (réglages par défaut) : pas de badge objectif', () => {
+    const list = entries([['2026-10-01', 90], ['2026-10-10', 70]])
+    const b = byId(computeBadges({ entries: list, settings: { ...base, height: 178 }, today: '2026-10-10' }))
+    expect(b['goal-25'].earned).toBe(false)
+    expect(b['loss-10'].earned).toBe(true)
   })
 })
 

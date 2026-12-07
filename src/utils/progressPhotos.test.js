@@ -69,10 +69,10 @@ describe('progressPhotos', () => {
   })
 
   it('pairStats', () => {
-    expect(pairStats({ before: photos[0], after: photos[3] }, { goalIsLoss: true })).toEqual({ days: 56, delta: -5, isGood: true })
-    expect(pairStats({ before: photos[0], after: photos[3] }, { goalIsLoss: false }).isGood).toBe(false)
-    expect(pairStats({ before: photos[2], after: photos[3] }, { goalIsLoss: true }).delta).toBeNull()
-    expect(pairStats({ before: photos[0], after: null }, { goalIsLoss: true })).toEqual({ days: null, delta: null, isGood: null })
+    expect(pairStats({ before: photos[0], after: photos[3] }, { direction: 'loss' })).toEqual({ days: 56, delta: -5, isGood: true })
+    expect(pairStats({ before: photos[0], after: photos[3] }, { direction: 'gain' }).isGood).toBe(false)
+    expect(pairStats({ before: photos[2], after: photos[3] }, { direction: 'loss' }).delta).toBeNull()
+    expect(pairStats({ before: photos[0], after: null }, { direction: 'loss' })).toEqual({ days: null, delta: null, isGood: null })
   })
 
   it('groupByMonth / ghostFor', () => {
@@ -99,7 +99,7 @@ describe('progressPhotos', () => {
   })
 
   it('pairStats défensif', () => {
-    expect(pairStats({ before: null, after: photos[0] }, { goalIsLoss: true })).toEqual({ days: null, delta: null, isGood: null })
+    expect(pairStats({ before: null, after: photos[0] }, { direction: 'loss' })).toEqual({ days: null, delta: null, isGood: null })
   })
 
   it('cas limites', () => {

@@ -27,15 +27,13 @@ function EntryCard({
   hasPhoto = false,
   unit = 'kg',
   index = 0,
+  isGood = () => null,
 }) {
   const dateLabel = formatDateEntry(entry.date)
   const delta = previous ? entry.weight - previous.weight : null
-  const deltaBadgeClass =
-    delta === null
-      ? 'badge-tone badge-tone-neutral'
-      : delta <= 0
-        ? 'badge-tone badge-tone-good'
-        : 'badge-tone badge-tone-bad'
+  // Bon / mauvais selon le sens de l'objectif (neutre sans objectif ou écart nul).
+  const good = isGood(delta)
+  const deltaBadgeClass = `badge-tone ${good === true ? 'badge-tone-good' : good === false ? 'badge-tone-bad' : 'badge-tone-neutral'}`
 
   return (
     <GlassCard
