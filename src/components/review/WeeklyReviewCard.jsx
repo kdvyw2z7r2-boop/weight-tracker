@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { format, parseISO } from 'date-fns'
 import GlassCard from '../ui/GlassCard'
+import CardTitle from '../dashboard/CardTitle'
 import BadgeIcon from '../badges/BadgeIcon'
 import { formatDelta, formatPace, formatWeightWithUnit } from '../../utils/format'
 import { formatCmDelta } from '../../utils/measurements'
@@ -73,7 +74,7 @@ function WeeklyReviewCard({ entries, settings, photosByDate, measurements, badge
 
   const unit = settings.unit
   const title = showingRecap
-    ? 'Bilan de la semaine dernière'
+    ? 'Bilan de la semaine'
     : weekStart === currentWeek
       ? 'Cette semaine'
       : weekStart === shiftWeek(currentWeek, -1)
@@ -94,9 +95,7 @@ function WeeklyReviewCard({ entries, settings, photosByDate, measurements, badge
     <GlassCard as="section" aria-labelledby="weekly-review-title" className="animate-fade-up animate-stagger-2 p-5">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <h2 id="weekly-review-title" className="text-[15px] font-semibold text-text-primary">
-            {title}
-          </h2>
+          <CardTitle id="weekly-review-title">{title}</CardTitle>
           <p className="mt-0.5 text-[12px] text-text-secondary">{rangeLabel(review.start, review.end)}</p>
         </div>
         <div className="-mr-1 -mt-1 flex shrink-0 items-center gap-1">
@@ -134,9 +133,11 @@ function WeeklyReviewCard({ entries, settings, photosByDate, measurements, badge
             ) : null}
           </Row>
           <Row label="Pesées">
-            {review.adherence.expected > 0 ? `${review.adherence.done}/${review.adherence.expected}` : review.daysLogged}
-            {review.bestStreak > 1 ? (
-              <span className="block text-[12px] font-medium text-streak">Série de {review.bestStreak} jours</span>
+            {review.adherence.expected > 0
+              ? `${review.adherence.done}/${review.adherence.expected} prévue${review.adherence.expected > 1 ? 's' : ''}`
+              : review.daysLogged}
+            {review.streak > 1 ? (
+              <span className="block text-[12px] font-medium text-streak">Série de {review.streak} pesées</span>
             ) : null}
           </Row>
           {review.planPace != null && review.pace != null ? (

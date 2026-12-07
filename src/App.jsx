@@ -276,7 +276,7 @@ function App() {
             {...sync}
             stats={stats}
             unit={settings.unit}
-            onAdd={() => openAddModal()}
+            onAdd={openAddModal}
             onPhotoPress={handlePhotoPress}
             hasPhotoForDate={sync.hasPhotoForDate}
           />
@@ -404,6 +404,7 @@ function App() {
         onClose={closeAddModal}
         onSave={sync.addEntry}
         initial={addModalDate ? { date: addModalDate } : null}
+        lastWeight={latest?.weight ?? null}
         getPhotoForDate={sync.getPhotoForDate}
         getGhostUrl={ghostUrlForDate}
         isSaving={sync.isSaving}

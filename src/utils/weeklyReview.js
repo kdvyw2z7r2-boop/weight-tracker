@@ -1,7 +1,6 @@
 import { addWeeks, endOfWeek, format, isMonday, parseISO, startOfWeek } from 'date-fns'
-import { longestStreak } from './badges'
 import { resolveChallengeStart } from './challenge'
-import { resolveGoalDirection, scheduleAdherence } from './challengeStats'
+import { resolveGoalDirection, scheduleAdherence, scheduledDays } from './challengeStats'
 import { MEASUREMENT_ZONES, listMeasurements, normalizeMeasurement } from './measurements'
 
 const WEEK = { weekStartsOn: 1 }
@@ -59,6 +58,19 @@ function weekPhoto(photos, start, end) {
   return inWeek[0] ?? null
 }
 
+/** Pesées prévues honorées d'affilée jusqu'à `to` (aujourd'hui en attente ne casse pas la série). */
+function scheduledStreakUntil({ schedule, entries, from, to, now }) {
+  if (!from) return 0
+  const days = scheduledDays({ schedule, entries, from, to, now })
+  let streak = 0
+  for (let i = days.length - 1; i >= 0; i -= 1) {
+    if (days[i].pending) continue
+    if (!days[i].done) break
+    streak += 1
+  }
+  return streak
+}
+
 /** Bilan d'une semaine (lundi `weekStart` → dimanche), null-safe. */
 export function weeklyReview({ entries = [], settings = {}, photos = null, measurements = null, badges = [], weekStart, now = new Date() }) {
   const start = weekStart
@@ -66,8 +78,11 @@ export function weeklyReview({ entries = [], settings = {}, photos = null, measu
   const prevStart = shiftWeek(weekStart, -1)
   const prevEnd = format(endOfWeek(parseISO(prevStart), WEEK), ISO)
 
+  // Tout est borné au défi en cours (semaine précédente, régularité, série).
+  const challengeStart = resolveChallengeStart(settings, entries)?.startDate ?? null
+  const inChallenge = (entry) => !challengeStart || entry.date >= challengeStart
   const weekEntries = entries.filter((entry) => inRange(entry.date, start, end))
-  const prevEntries = entries.filter((entry) => inRange(entry.date, prevStart, prevEnd))
+  const prevEntries = entries.filter((entry) => inRange(entry.date, prevStart, prevEnd) && inChallenge(entry))
   const avg = average(weekEntries)
   const prevAvg = average(prevEntries)
   const deltaAvg = avg != null && prevAvg != null ? round2(avg - prevAvg) : null
@@ -77,7 +92,6 @@ export function weeklyReview({ entries = [], settings = {}, photos = null, measu
   const direction = resolveGoalDirection(settings, entries)
   const planPace = settings.weeklyPace ? (direction === 'gain' ? 1 : -1) * Number(settings.weeklyPace) : null
   // Régularité selon le rythme de pesée (pesées prévues de la semaine, bornées au défi et à aujourd'hui).
-  const challengeStart = resolveChallengeStart(settings, entries)?.startDate ?? null
   const adherence = scheduleAdherence({
     schedule: settings.weighInSchedule,
     entries,
@@ -98,7 +112,7 @@ export function weeklyReview({ entries = [], settings = {}, photos = null, measu
     planPace,
     direction,
     adherence,
-    bestStreak: longestStreak(days).length,
+    streak: scheduledStreakUntil({ schedule: settings.weighInSchedule, entries, from: challengeStart, to: end, now }),
     photo: weekPhoto(photos, start, end),
     badgesEarned: (badges ?? []).filter((badge) => badge.earned && badge.earnedAt && inRange(badge.earnedAt, start, end)),
     measurementDelta: weekMeasurementDelta(measurements, start, end),

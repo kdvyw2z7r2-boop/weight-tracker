@@ -44,7 +44,6 @@ describe('weeklyReview', () => {
     expect(review.deltaAvg).toBe(-1)
     expect(review.count).toBe(4)
     expect(review.daysLogged).toBe(4)
-    expect(review.bestStreak).toBe(3)
     expect(review.pace).toBe(-1)
     expect(review.planPace).toBe(-0.5)
   })
@@ -60,9 +59,36 @@ describe('weeklyReview', () => {
     expect(gain.planPace).toBe(0.5)
   })
 
+  it('série en pesées prévues honorées d’affilée jusqu’à la fin de la semaine', () => {
+    const lmv = { ...settings, weighInSchedule: { mode: 'weekdays', days: [1, 3, 5], every: 2, time: '08:00' } }
+    const list = entries([['2026-11-18', 82], ['2026-11-20', 81.8], ['2026-11-23', 81.5], ['2026-11-25', 81.2], ['2026-11-27', 81]])
+    const now = new Date(2026, 11, 7)
+    // lun. 16 manqué, puis mer. 18 → ven. 27 : 5 pesées prévues d'affilée.
+    expect(weeklyReview({ entries: list, settings: lmv, weekStart: '2026-11-23', now }).streak).toBe(5)
+    // Semaine suivante sans pesée : série cassée.
+    expect(weeklyReview({ entries: list, settings: lmv, weekStart: '2026-11-30', now }).streak).toBe(0)
+    // Défi démarré le 23 : la série ne remonte pas avant.
+    const scoped = { ...lmv, challengeStartDate: '2026-11-23' }
+    expect(weeklyReview({ entries: list, settings: scoped, weekStart: '2026-11-23', now }).streak).toBe(3)
+  })
+
+  it('semaine en cours : aujourd’hui prévu et pas encore pesé ne casse pas la série', () => {
+    const lmv = { ...settings, weighInSchedule: { mode: 'weekdays', days: [1, 3, 5], every: 2, time: '08:00' } }
+    const list = entries([['2026-12-02', 81], ['2026-12-04', 80.8]])
+    const review = weeklyReview({ entries: list, settings: { ...lmv, challengeStartDate: '2026-12-02' }, weekStart: '2026-12-07', now: new Date(2026, 11, 7, 9) })
+    expect(review.streak).toBe(2)
+  })
+
+  it('semaine précédente bornée au défi', () => {
+    const list = entries([['2026-11-16', 90], ['2026-11-23', 81], ['2026-11-24', 80]])
+    const review = weeklyReview({ entries: list, settings: { ...settings, challengeStartDate: '2026-11-23' }, weekStart: '2026-11-23' })
+    expect(review.prevAvg).toBeNull()
+    expect(review.deltaAvg).toBeNull()
+  })
+
   it('semaine sans pesée → valeurs null, sans erreur', () => {
     const review = weeklyReview({ entries: entries([['2026-11-02', 80]]), settings, weekStart: '2026-11-23' })
-    expect(review).toMatchObject({ avg: null, prevAvg: null, deltaAvg: null, count: 0, daysLogged: 0, bestStreak: 0, photo: null, measurementDelta: null })
+    expect(review).toMatchObject({ avg: null, prevAvg: null, deltaAvg: null, count: 0, daysLogged: 0, streak: 0, photo: null, measurementDelta: null })
     expect(review.badgesEarned).toEqual([])
   })
 

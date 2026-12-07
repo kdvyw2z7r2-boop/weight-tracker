@@ -1,16 +1,67 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import AddWeightModal from '../components/AddWeightModal'
+import EntryCard from '../components/EntryCard'
+import RegularityCalendar from '../components/journal/RegularityCalendar'
 import GlassButton from '../components/ui/GlassButton'
 import GlassCard from '../components/ui/GlassCard'
-import EntryCard from '../components/EntryCard'
 import usePendingDelete from '../hooks/usePendingDelete'
+import usePrefersReducedMotion from '../hooks/usePrefersReducedMotion'
 import { useToast } from '../hooks/useToast'
-import { formatMonthYear } from '../utils/locale'
+import { formatDateCompact } from '../utils/locale'
+import { formatWeightWithUnit } from '../utils/format'
+import { groupEntriesByWeek } from '../utils/journal'
 
 const UNDO_DELAY_MS = 5000
+const HIGHLIGHT_MS = 1600
 
-function LogScreen({ entries, stats, deleteEntries, onAdd, onPhotoPress, hasPhotoForDate, unit }) {
+function EmptyIllustration() {
+  return (
+    <svg viewBox="0 0 64 64" className="h-14 w-14" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="10" y="12" width="44" height="42" rx="10" />
+      <path d="M10 24h44M22 7v9M42 7v9" />
+      <circle cx="24" cy="37" r="3" fill="currentColor" stroke="none" />
+      <circle cx="32" cy="37" r="3" />
+      <circle cx="40" cy="37" r="3" />
+    </svg>
+  )
+}
+
+function FlagIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M5 21V4M5 4h11l-2 4 2 4H5" />
+    </svg>
+  )
+}
+
+/**
+ * Journal : calendrier de régularité en tête, puis pesées groupées par semaine (moyenne), écart vs pesée
+ * précédente, marqueur « Début du défi ». Toucher = modifier ; glisser / appui long = supprimer (annulable).
+ */
+function LogScreen({
+  entries,
+  settings,
+  stats,
+  photosByDate,
+  deleteEntries,
+  editEntry,
+  uploadDailyPhoto,
+  getPhotoForDate,
+  isSaving,
+  isSupabaseConfigured,
+  onAdd,
+  onPhotoPress,
+  hasPhotoForDate,
+  unit,
+}) {
   const { show, dismiss } = useToast()
   const { pendingIds, schedule, undo } = usePendingDelete(deleteEntries, UNDO_DELAY_MS, dismiss)
+  const reducedMotion = usePrefersReducedMotion()
+  const [editing, setEditing] = useState(null)
+  const [highlighted, setHighlighted] = useState(null)
+  const highlightTimer = useRef(null)
+
+  useEffect(() => () => clearTimeout(highlightTimer.current), [])
 
   const handleDelete = (id) => {
     schedule(id)
@@ -25,57 +76,118 @@ function LogScreen({ entries, stats, deleteEntries, onAdd, onPhotoPress, hasPhot
     [entries, pendingIds],
   )
 
-  const grouped = useMemo(() => {
-    return visibleEntries.reduce((acc, entry) => {
-      const month = entry.date.slice(0, 7)
-      if (!acc[month]) acc[month] = []
-      acc[month].push(entry)
-      return acc
-    }, {})
-  }, [visibleEntries])
+  const challengeStart = stats?.start?.date ?? settings?.challengeStartDate ?? null
+  const weeks = useMemo(
+    () => groupEntriesByWeek(visibleEntries, { challengeStart }),
+    [visibleEntries, challengeStart],
+  )
+  const photoDates = useMemo(() => Object.keys(photosByDate ?? {}), [photosByDate])
+
+  const scrollToEntry = (date) => {
+    const node = document.getElementById(`entry-${date}`)
+    if (!node) return
+    node.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' })
+    setHighlighted(date)
+    clearTimeout(highlightTimer.current)
+    highlightTimer.current = setTimeout(() => setHighlighted(null), HIGHLIGHT_MS)
+  }
+
+  const saveEdit = async ({ weight, date, note }, photoBlob) => {
+    if (photoBlob) await uploadDailyPhoto(date, photoBlob)
+    await editEntry(editing.id, { weight, date, note })
+  }
+
+  const count = visibleEntries.length
 
   return (
     <section className="space-y-4">
       <div className="animate-fade-up flex items-center justify-between">
         <div>
-          <h2 className="screen-title">Journal</h2>
+          <h1 className="screen-title">Journal</h1>
           <p className="screen-subtitle">
-            {visibleEntries.length} entrée{visibleEntries.length !== 1 ? 's' : ''}
+            {count} pesée{count !== 1 ? 's' : ''}
           </p>
         </div>
-        <GlassButton onClick={onAdd}>+ Ajouter</GlassButton>
+        <GlassButton onClick={() => onAdd()}>+ Ajouter</GlassButton>
       </div>
 
-      {!visibleEntries.length ? (
+      {!count ? (
         <GlassCard className="animate-fade-up animate-stagger-1 flex flex-col items-center px-5 py-12 text-center">
-          <div className="glass-sm mb-4 flex h-14 w-14 items-center justify-center text-2xl" aria-hidden="true">
-            📋
+          <div className="mb-4 text-accent-text">
+            <EmptyIllustration />
           </div>
-          <p className="text-[17px] font-semibold text-text-primary">Aucune entrée</p>
-          <p className="mt-2 text-[14px] text-text-secondary">Vos pesées apparaîtront ici.</p>
+          <p className="text-[17px] font-semibold text-text-primary">Aucune pesée</p>
+          <p className="mt-2 max-w-[260px] text-[14px] text-text-secondary">
+            Tes pesées et ton calendrier de régularité apparaîtront ici.
+          </p>
         </GlassCard>
       ) : (
-        Object.entries(grouped).map(([month, monthEntries], groupIndex) => (
-          <div key={month} className="space-y-2">
-            <h3 className="section-label animate-fade-up px-2 pt-1 capitalize" style={{ animationDelay: `${groupIndex * 80}ms` }}>
-              {formatMonthYear(month)}
-            </h3>
-            {monthEntries.map((entry, index) => (
-              <EntryCard
-                key={entry.id}
-                entry={entry}
-                previous={monthEntries[index + 1]}
-                onDelete={handleDelete}
-                onPhotoPress={onPhotoPress}
-                hasPhoto={hasPhotoForDate?.(entry.date)}
-                unit={unit}
-                index={index}
-                isGood={stats?.isGood}
-              />
-            ))}
-          </div>
-        ))
+        <>
+          <RegularityCalendar
+            className="animate-fade-up animate-stagger-1"
+            entries={visibleEntries}
+            schedule={settings?.weighInSchedule}
+            photoDates={photoDates}
+            challengeStart={challengeStart}
+            onSelectEntry={scrollToEntry}
+            onAddForDate={(date) => onAdd(date)}
+          />
+
+          {weeks.map((week) => (
+            <section key={week.weekStart} aria-label={week.label} className="animate-fade-up space-y-1.5">
+              <h2 className="section-label flex items-baseline justify-between px-2 tabular-nums">
+                <span>{week.label}</span>
+                {week.count > 1 ? <span>moy. {formatWeightWithUnit(week.avg, unit)}</span> : null}
+              </h2>
+              <GlassCard className="divide-y divide-white/8 overflow-hidden">
+                {week.items.map((item) =>
+                  item.type === 'challenge-start' ? (
+                    <div
+                      key={`start-${item.date}`}
+                      className="flex min-h-11 items-center gap-2 bg-accent/10 px-4 py-2 text-[13px] font-semibold text-accent-text"
+                    >
+                      <FlagIcon />
+                      Début du défi · {formatDateCompact(item.date)}
+                    </div>
+                  ) : (
+                    <EntryCard
+                      key={item.entry.id}
+                      entry={item.entry}
+                      delta={item.delta}
+                      isGood={stats?.isGood}
+                      unit={unit}
+                      hasPhoto={hasPhotoForDate?.(item.entry.date)}
+                      beforeChallenge={item.beforeChallenge}
+                      highlighted={highlighted === item.entry.date}
+                      onEdit={setEditing}
+                      onDelete={handleDelete}
+                      onPhotoPress={onPhotoPress}
+                    />
+                  ),
+                )}
+              </GlassCard>
+            </section>
+          ))}
+        </>
       )}
+
+      <AddWeightModal
+        key={editing ? `edit-${editing.id}` : 'edit-closed'}
+        isOpen={Boolean(editing)}
+        mode="edit"
+        initial={editing}
+        unit={unit}
+        onClose={() => setEditing(null)}
+        onSave={saveEdit}
+        onDelete={() => {
+          const id = editing.id
+          setEditing(null)
+          handleDelete(id)
+        }}
+        getPhotoForDate={getPhotoForDate}
+        isSaving={isSaving}
+        isSupabaseConfigured={isSupabaseConfigured}
+      />
     </section>
   )
 }
