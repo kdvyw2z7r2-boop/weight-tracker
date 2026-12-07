@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createLoadGate } from './loadGate'
 
 describe('createLoadGate', () => {
@@ -37,5 +37,21 @@ describe('createLoadGate', () => {
     gate.open()
     await p
     expect(gate.isOpen()).toBe(true)
+  })
+
+  it("s'ouvre seule après le délai maximal si le cloud ne répond pas", async () => {
+    vi.useFakeTimers()
+    try {
+      const gate = createLoadGate({ maxWaitMs: 1000 })
+      gate.close()
+      expect(gate.isOpen()).toBe(false)
+      vi.advanceTimersByTime(999)
+      expect(gate.isOpen()).toBe(false)
+      vi.advanceTimersByTime(1)
+      expect(gate.isOpen()).toBe(true)
+      await gate.wait()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
