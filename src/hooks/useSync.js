@@ -936,12 +936,14 @@ function useSync(userId) {
   const refreshCardImageUrls = useCallback(() => cardRefreshFlightRef.current?.() ?? Promise.resolve({}), [])
 
   const patchHeroCard = useCallback(
-    async (cardId, patch) => {
+    (cardId, patch) => {
       const current = settingsRef.current
       const existing = current.heroCards?.[cardId] ?? {}
       const record = { ...existing, ...patch, updatedAt: Math.max(Date.now(), (existing.updatedAt ?? 0) + 1) }
       for (const [field, value] of Object.entries(record)) if (value == null || value === '') delete record[field]
-      await persist(entriesRef.current, { ...current, heroCards: { ...current.heroCards, [cardId]: record } })
+      // Appliqué localement tout de suite (persist est synchrone jusqu'à l'envoi) ; la synchro cloud
+      // suit en arrière-plan sans bloquer l'interface (ses échecs sont gérés par persist).
+      persist(entriesRef.current, { ...current, heroCards: { ...current.heroCards, [cardId]: record } })
     },
     [persist],
   )
@@ -950,7 +952,7 @@ function useSync(userId) {
   const renameHeroCard = useCallback(
     async (cardId, name) => {
       await loadGate.wait()
-      await patchHeroCard(cardId, { name: normalizeHeroCardName(name) || null })
+      patchHeroCard(cardId, { name: normalizeHeroCardName(name) || null })
     },
     [patchHeroCard, loadGate],
   )
@@ -968,7 +970,7 @@ function useSync(userId) {
         cacheControl: CARD_IMAGE_CACHE_SECONDS,
       })
       if (uploadError) throw new Error(formatStorageError(uploadError))
-      await patchHeroCard(cardId, { imagePath: storagePath })
+      patchHeroCard(cardId, { imagePath: storagePath })
     },
     [userId, db, patchHeroCard, loadGate],
   )
@@ -982,7 +984,7 @@ function useSync(userId) {
         const { error: storageError } = await db.storage.from(PHOTO_BUCKET).remove([path])
         if (storageError) throw new Error(storageError.message || 'Impossible de retirer l’image.')
       }
-      await patchHeroCard(cardId, { imagePath: null })
+      patchHeroCard(cardId, { imagePath: null })
     },
     [db, patchHeroCard, loadGate],
   )

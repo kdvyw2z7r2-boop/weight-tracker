@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import GlassCard from '../ui/GlassCard'
 import GlassSheet from '../feature/GlassSheet'
 import BadgeIcon from './BadgeIcon'
 import BadgeDetailSheet from './BadgeDetailSheet'
@@ -39,47 +38,39 @@ function BadgeTile({ badge, onOpen, showBar = false }) {
 }
 
 /**
- * Badges (Progrès) : les 3 prochains à viser (les plus avancés), « Voir tout (x/y) » ouvre la grille
- * complète. Les paliers de poids hors sujet (pas d'objectif de perte / prise) ne sont pas proposés.
+ * Accès compact aux badges (sous la Collection) : une rangée « Badges x/y › » qui ouvre la grille
+ * complète, puis le détail d'un badge.
  */
-function BadgesShowcase({ badges }) {
+function BadgesLink({ badges }) {
   const [selectedId, setSelectedId] = useState(null)
   const [showAll, setShowAll] = useState(false)
   const selected = badges.find((badge) => badge.id === selectedId) ?? null
   const shown = badges.filter((badge) => badge.relevant !== false)
   const earnedCount = shown.filter((badge) => badge.earned).length
-  const upcoming = nextBadges(shown, 3)
-  const highlight = upcoming.length
-    ? upcoming
-    : shown
-        .filter((badge) => badge.earned)
-        .sort((a, b) => (a.earnedAt < b.earnedAt ? 1 : -1))
-        .slice(0, 3)
+  const next = nextBadges(shown, 1)[0] ?? null
 
   return (
-    <GlassCard as="section" aria-labelledby="badges-title" className="p-5">
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h3 id="badges-title" className="text-[17px] font-bold text-text-primary">
-            Badges
-          </h3>
-          <p className="text-[13px] text-text-secondary">{upcoming.length ? 'Les prochains à débloquer' : 'Tous débloqués, bravo !'}</p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setShowAll(true)}
-          aria-haspopup="dialog"
-          className="press-button -mr-2 min-h-11 shrink-0 px-2 text-[15px] font-semibold tabular-nums text-accent-text"
-        >
-          Voir tout ({earnedCount}/{shown.length})
-        </button>
-      </div>
-      <ul className="mt-3 grid grid-cols-3 gap-2">
-        {highlight.map((badge) => (
-          <BadgeTile key={badge.id} badge={badge} onOpen={setSelectedId} showBar />
-        ))}
-      </ul>
-
+    <>
+      <button
+        type="button"
+        onClick={() => setShowAll(true)}
+        aria-haspopup="dialog"
+        className="glass press-card flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      >
+        <BadgeIcon icon={next?.icon ?? 'target'} category={next?.category ?? 'goal'} earned size={40} />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[17px] font-bold text-text-primary">Badges</span>
+          <span className="block truncate text-[13px] text-text-secondary">
+            {next ? `Prochain : ${next.title} · ${formatBadgeRemaining(next.progress)}` : 'Tous débloqués, bravo !'}
+          </span>
+        </span>
+        <span className="shrink-0 text-[15px] font-semibold tabular-nums text-text-secondary">
+          {earnedCount}/{shown.length}
+        </span>
+        <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-text-secondary" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M9 5l7 7-7 7" />
+        </svg>
+      </button>
       <GlassSheet
         open={showAll}
         onClose={() => setShowAll(false)}
@@ -93,8 +84,8 @@ function BadgesShowcase({ badges }) {
         </ul>
       </GlassSheet>
       <BadgeDetailSheet badge={selected} onClose={() => setSelectedId(null)} />
-    </GlassCard>
+    </>
   )
 }
 
-export default BadgesShowcase
+export default BadgesLink

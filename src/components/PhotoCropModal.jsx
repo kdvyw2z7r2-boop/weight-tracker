@@ -1,24 +1,42 @@
 import { useCallback, useId, useRef, useState } from 'react'
 import Cropper from 'react-easy-crop'
 import useDialogBasics from '../hooks/useDialogBasics'
-import { PHOTO_ASPECT, cropImageToBlob } from '../utils/photo'
+import { CARD_ASPECT, PHOTO_ASPECT, cropImageToBlob } from '../utils/photo'
 
-function PhotoCropModal({ isOpen, imageUrl, ghostUrl = null, onClose, onConfirm }) {
+const ASPECT_LABELS = new Map([
+  [PHOTO_ASPECT, '9:16'],
+  [CARD_ASPECT, '3:4'],
+])
+
+/**
+ * Recadrage plein écran. `aspect` (défaut 9:16 des photos) et `outputWidth` fixent l'image produite ;
+ * `hint` remplace la consigne sous le zoom.
+ */
+function PhotoCropModal({ isOpen, imageUrl, ghostUrl = null, onClose, onConfirm, aspect = PHOTO_ASPECT, outputWidth, hint }) {
   if (!isOpen || !imageUrl) return null
   // key : l'état du recadrage repart de zéro à chaque ouverture / nouvelle image
   return (
-    <PhotoCropEditor key={imageUrl} imageUrl={imageUrl} ghostUrl={ghostUrl} onClose={onClose} onConfirm={onConfirm} />
+    <PhotoCropEditor
+      key={imageUrl}
+      imageUrl={imageUrl}
+      ghostUrl={ghostUrl}
+      onClose={onClose}
+      onConfirm={onConfirm}
+      aspect={aspect}
+      outputWidth={outputWidth}
+      hint={hint}
+    />
   )
 }
 
-function PhotoCropEditor({ imageUrl, ghostUrl, onClose, onConfirm }) {
+function PhotoCropEditor({ imageUrl, ghostUrl, onClose, onConfirm, aspect, outputWidth, hint }) {
   const [crop, setCrop] = useState({ x: 0, y: 0 })
   const [zoom, setZoom] = useState(1)
   const [croppedAreaPixels, setCroppedAreaPixels] = useState(null)
   const [isProcessing, setIsProcessing] = useState(false)
   const [error, setError] = useState('')
   const [guideOn, setGuideOn] = useState(true)
-  // Taille réelle du cadre 9:16 calculée par react-easy-crop (centré dans la zone) : le fantôme s'y cale exactement.
+  // Taille réelle du cadre calculée par react-easy-crop (centré dans la zone) : le fantôme s'y cale exactement.
   const [cropSize, setCropSize] = useState(null)
   const showGhost = Boolean(ghostUrl) && guideOn && cropSize != null
   const dialogRef = useRef(null)
@@ -42,7 +60,7 @@ function PhotoCropEditor({ imageUrl, ghostUrl, onClose, onConfirm }) {
     setError('')
 
     try {
-      const blob = await cropImageToBlob(imageUrl, croppedAreaPixels)
+      const blob = await cropImageToBlob(imageUrl, croppedAreaPixels, { aspect, ...(outputWidth ? { maxWidth: outputWidth } : {}) })
       await onConfirm(blob)
     } catch (confirmError) {
       setError(confirmError.message || 'Impossible de recadrer la photo.')
@@ -86,7 +104,7 @@ function PhotoCropEditor({ imageUrl, ghostUrl, onClose, onConfirm }) {
           image={imageUrl}
           crop={crop}
           zoom={zoom}
-          aspect={PHOTO_ASPECT}
+          aspect={aspect}
           onCropChange={setCrop}
           onZoomChange={setZoom}
           onCropComplete={handleCropComplete}
@@ -148,7 +166,7 @@ function PhotoCropEditor({ imageUrl, ghostUrl, onClose, onConfirm }) {
           aria-label="Zoom"
         />
         <p className="mt-1 text-center text-[13px] text-text-secondary">
-          Déplacez et zoomez pour cadrer votre photo en 9:16
+          {hint ?? `Déplacez et zoomez pour cadrer votre photo en ${ASPECT_LABELS.get(aspect) ?? '9:16'}`}
         </p>
         {error ? <p className="mt-3 text-center text-sm text-danger-text">{error}</p> : null}
       </div>

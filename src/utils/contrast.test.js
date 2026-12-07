@@ -73,3 +73,16 @@ describe('texte sur les boutons accent (≥ 4.5:1)', () => {
     expect(contrastRatio([0, 0, 0], parseColor(token('accent')))).toBeGreaterThanOrEqual(4.5)
   })
 })
+
+// Cartes de la collection : étiquettes teintées (stade, numéro) sur le voile noir du bas de carte
+// et sur les puces noires à 80 %, même posées sur une image blanche (pire cas).
+describe('collection : textes teintés des cartes (≥ 4.5:1)', () => {
+  const chip = composite([0, 0, 0, 0.8], [255, 255, 255])
+  for (const name of ['hero-bat', 'hero-spider', 'hero-gold', 'text-secondary']) {
+    it(`${name} sur la puce et le voile`, () => {
+      expect(token(name)).toBeTruthy()
+      expect(contrastRatio(parseColor(token(name)), chip)).toBeGreaterThanOrEqual(4.5)
+      expect(contrastRatio(parseColor(token(name)), parseColor(token('hero-locked')))).toBeGreaterThanOrEqual(4.5)
+    })
+  }
+})

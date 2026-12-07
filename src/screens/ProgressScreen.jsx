@@ -5,7 +5,8 @@ import PlanCard from '../components/progress/PlanCard'
 import BmiRow from '../components/progress/BmiRow'
 import MonthlyReportCard from '../components/report/MonthlyReportCard'
 import MeasurementsCard from '../components/measurements/MeasurementsCard'
-import BadgesShowcase from '../components/badges/BadgesShowcase'
+import BadgesLink from '../components/badges/BadgesLink'
+import HeroCollection from '../components/cards/HeroCollection'
 import { localIsoDate } from '../utils/dates'
 import { formatDelta, formatWeightWithUnit } from '../utils/format'
 import { formatDateCompact } from '../utils/locale'
@@ -35,6 +36,7 @@ function ProgressScreen({
   badges = null,
   photos = [],
   refreshPhotoUrls,
+  collection = null,
 }) {
   const today = localIsoDate(new Date())
   const unit = stats.unit
@@ -172,7 +174,21 @@ function ProgressScreen({
 
       <BmiRow bmi={stats.bmi} profileComplete={stats.profileComplete} onOpenSettings={onOpenSettings} />
 
-      {badges ? <BadgesShowcase badges={badges} /> : null}
+      {collection || badges ? (
+        <section aria-label="Récompenses" className="space-y-3 pt-2">
+          {collection ? (
+            <HeroCollection
+              cards={collection.cards}
+              hint={collection.hint}
+              imageUrls={collection.imageUrls}
+              onImageError={collection.onImageError}
+              progressPct={stats.progressPct}
+              cardActions={collection.actions}
+            />
+          ) : null}
+          {badges ? <BadgesLink badges={badges} /> : null}
+        </section>
+      ) : null}
     </section>
   )
 }
