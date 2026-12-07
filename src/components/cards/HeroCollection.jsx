@@ -9,6 +9,11 @@ import { formatDateCompact } from '../../utils/locale'
 const RAIL_CARD_WIDTH = 128
 
 function cardLabel(card) {
+  if (card.bonus) {
+    return card.unlocked
+      ? `${card.name}, carte bonus, ${card.lineLabel}${card.unlockedAt ? `, débloquée le ${formatDateCompact(card.unlockedAt)}` : ''}`
+      : `Carte bonus, ${card.lineLabel}, verrouillée — un mois sans reprise`
+  }
   if (!card.unlocked) {
     return `Carte ${card.stage} sur 6, ${card.lineLabel}, verrouillée — ${
       card.threshold === 0 ? 'débloquée à la première pesée' : `débloquée à ${card.threshold} %`
@@ -21,6 +26,7 @@ function cardLabel(card) {
 
 function LineRail({ line, cards, imageUrls, onImageError, onOpen }) {
   const unlocked = cards.filter((card) => card.unlocked).length
+  const total = cards.length
   return (
     <section aria-label={`Ligne ${line.label}`} className="mt-4">
       <div className="flex items-center gap-2 px-5">
@@ -28,7 +34,7 @@ function LineRail({ line, cards, imageUrls, onImageError, onOpen }) {
           <CardEmblem line={line.id} className="h-5 w-5" />
         </span>
         <h4 className="text-[15px] font-bold text-text-primary">{line.label}</h4>
-        <span className="ml-auto text-[13px] font-semibold tabular-nums text-text-secondary">{unlocked}/6</span>
+        <span className="ml-auto text-[13px] font-semibold tabular-nums text-text-secondary">{unlocked}/{total}</span>
       </div>
       <ul className="rail-scroll mt-2.5 flex gap-3 overflow-x-auto px-5 pb-3 pt-1">
         {cards.map((card) => (

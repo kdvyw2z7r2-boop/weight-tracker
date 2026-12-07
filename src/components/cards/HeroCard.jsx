@@ -92,7 +92,7 @@ function HeroCard({ card, imageUrl = null, width = 132, onImageError, className 
 
         <div className="absolute inset-x-[0.7em] top-[0.7em] flex items-center justify-between">
           <span className="hero-card__chip px-[0.55em] py-[0.18em] text-[0.95em] font-bold tabular-nums leading-tight">
-            {formatCardNumber(card.stage)}
+            {card.bonus ? 'BONUS' : formatCardNumber(card.stage)}
           </span>
           <span className="hero-card__chip flex h-[1.9em] w-[1.9em] items-center justify-center">
             <CardEmblem line={card.line} className="h-[1.3em] w-[1.3em]" />
@@ -108,7 +108,11 @@ function HeroCard({ card, imageUrl = null, width = 132, onImageError, className 
         <div className="absolute inset-x-[0.8em] bottom-[0.75em] z-[1] text-left">
           {locked ? (
             <p className="text-center text-[1em] font-semibold leading-tight text-text-secondary">
-              {card.threshold === 0 ? 'Débloquée à la 1ʳᵉ pesée' : `Débloquée à ${card.threshold} %`}
+              {card.bonus
+                ? 'Bonus · 1 mois sans reprise'
+                : card.threshold === 0
+                  ? 'Débloquée à la 1ʳᵉ pesée'
+                  : `Débloquée à ${card.threshold} %`}
             </p>
           ) : (
             <>
@@ -117,7 +121,7 @@ function HeroCard({ card, imageUrl = null, width = 132, onImageError, className 
               </p>
               <div className="mt-[0.35em] flex items-baseline justify-between gap-[0.4em]">
                 <span className="hero-card__tone text-[0.95em] font-bold tabular-nums">
-                  {card.stage}/{STAGES}
+                  {card.bonus ? 'Bonus' : `${card.stage}/${STAGES}`}
                 </span>
                 {card.unlockedAt ? (
                   <span className="truncate text-[0.9em] font-medium tabular-nums text-text-secondary">

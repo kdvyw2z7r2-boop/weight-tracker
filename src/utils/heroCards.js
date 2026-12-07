@@ -38,9 +38,21 @@ export const HERO_LINES = [
 
 const cardId = (line, stage) => `${line}-${stage}`
 
-/** Ids stables des 12 cartes, dans l'ordre d'affichage. */
+/** Carte BONUS (7ᵉ de la ligne Batman) : « Un mois sans reprise ». */
+export const BONUS_CARD_ID = 'bat-bonus'
+export const BONUS_LINE = 'bat'
+export const BONUS_NAME = 'Le Survivant'
+export const BONUS_STAGE = 7
+export const BONUS_WINDOW_DAYS = 30
+export const BONUS_MIN_ENTRIES = 8
+export const BONUS_TOLERANCE = 0.5
+
+/** Ids stables des 13 cartes, dans l'ordre d'affichage (le bonus clôt la ligne Batman). */
 export function heroCardIds() {
-  return HERO_LINES.flatMap((line) => CARD_THRESHOLDS.map((_, index) => cardId(line.id, index + 1)))
+  return HERO_LINES.flatMap((line) => [
+    ...CARD_THRESHOLDS.map((_, index) => cardId(line.id, index + 1)),
+    ...(line.id === BONUS_LINE ? [BONUS_CARD_ID] : []),
+  ])
 }
 
 const CARD_ID_SET = new Set(heroCardIds())
@@ -86,6 +98,47 @@ function thresholdDates(stats) {
   return dates
 }
 
+const dayNumber = (iso) => {
+  const [y, m, d] = iso.split('-').map(Number)
+  return Date.UTC(y, m - 1, d) / 86400000
+}
+
+/**
+ * Carte BONUS « Un mois sans reprise » : fenêtre de ≥ 30 jours (d'une pesée D0 à une pesée D1) avec
+ * ≥ 8 pesées, pendant laquelle la tendance ne va jamais à l'encontre de l'objectif de plus de 0,5 kg
+ * par rapport à sa valeur en D0 (perte : ≤ +0,5 ; prise : ≥ −0,5 ; maintien : ±0,5 ; sans objectif : perte).
+ * Renvoie { unlocked, unlockedAt (D1 de la première fenêtre), days (fenêtre en cours, 0–30), remainingDays }.
+ */
+export function computeBonusProgress(stats) {
+  const series = stats?.trend?.series ?? []
+  const direction = stats?.goal?.direction === 'gain' || stats?.goal?.direction === 'maintain' ? stats.goal.direction : 'loss'
+  const broken = (delta) =>
+    direction === 'loss' ? delta > BONUS_TOLERANCE : direction === 'gain' ? delta < -BONUS_TOLERANCE : Math.abs(delta) > BONUS_TOLERANCE
+  const eps = 1e-9
+  let unlockedAt = null
+  let runningStart = series.length - 1
+  for (let i = 0; i < series.length; i++) {
+    const day0 = dayNumber(series[i].date)
+    let valid = true
+    let reached = null
+    for (let j = i + 1; j < series.length; j++) {
+      if (broken(series[j].trend - series[i].trend - Math.sign(series[j].trend - series[i].trend) * eps)) {
+        valid = false
+        break
+      }
+      if (reached == null && dayNumber(series[j].date) - day0 >= BONUS_WINDOW_DAYS && j - i + 1 >= BONUS_MIN_ENTRIES) {
+        reached = series[j].date
+      }
+    }
+    if (reached && (unlockedAt == null || reached < unlockedAt)) unlockedAt = reached
+    if (valid && i < runningStart) runningStart = i
+  }
+  const days = series.length
+    ? Math.min(BONUS_WINDOW_DAYS, dayNumber(series.at(-1).date) - dayNumber(series[runningStart].date))
+    : 0
+  return { unlocked: unlockedAt != null, unlockedAt, days, remainingDays: BONUS_WINDOW_DAYS - days }
+}
+
 function progressBetween(pct, from, to) {
   if (to <= from) return pct >= to ? 1 : 0
   return Math.max(0, Math.min(1, (pct - from) / (to - from)))
@@ -112,8 +165,10 @@ export function computeHeroCards(stats, settings) {
     return dates[threshold] != null || pct >= threshold
   }
 
-  return HERO_LINES.flatMap((line) =>
-    CARD_THRESHOLDS.map((threshold, index) => {
+  const bonus = computeBonusProgress(stats)
+
+  return HERO_LINES.flatMap((line) => [
+    ...CARD_THRESHOLDS.map((threshold, index) => {
       const stage = index + 1
       const id = cardId(line.id, stage)
       const record = custom[id] ?? {}
@@ -148,9 +203,35 @@ export function computeHeroCards(stats, settings) {
         nextThreshold,
         progressToNext,
         shiny: stage === SHINY_STAGE,
+        bonus: false,
       }
     }),
-  )
+    ...(line.id === BONUS_LINE
+      ? [
+          {
+            line: line.id,
+            lineLabel: line.label,
+            stage: BONUS_STAGE,
+            id: BONUS_CARD_ID,
+            name: normalizeHeroCardName(custom[BONUS_CARD_ID]?.name) || BONUS_NAME,
+            defaultName: BONUS_NAME,
+            imagePath:
+              typeof custom[BONUS_CARD_ID]?.imagePath === 'string' && custom[BONUS_CARD_ID].imagePath
+                ? custom[BONUS_CARD_ID].imagePath
+                : null,
+            unlocked: bonus.unlocked,
+            unlockedAt: bonus.unlockedAt,
+            threshold: null,
+            nextThreshold: null,
+            progressToNext: bonus.unlocked ? 1 : bonus.days / BONUS_WINDOW_DAYS,
+            shiny: false,
+            bonus: true,
+            bonusDays: bonus.days,
+            bonusRemainingDays: bonus.remainingDays,
+          },
+        ]
+      : []),
+  ])
 }
 
 /** Indice sous la collection : objectif manquant, maintien, ou pas encore de pesée. */
