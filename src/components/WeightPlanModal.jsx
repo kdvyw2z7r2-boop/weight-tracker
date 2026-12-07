@@ -29,6 +29,10 @@ function WeightPlanModal({ isOpen, onClose, onSave, onRemove, startWeight, targe
 
   if (!isOpen) return null
 
+  // Sens du plan : prise de poids si l'objectif est au-dessus du poids de départ.
+  const isGain = Number(targetWeight) > Number(startWeight)
+  const canPlan = Boolean(previewPlan)
+
   const { min: paceMin, max: paceMax } = range
   const recommendedLeft = ((range.recommendedMin - paceMin) / (paceMax - paceMin)) * 100
   const recommendedWidth = ((range.recommendedMax - range.recommendedMin) / (paceMax - paceMin)) * 100
@@ -77,7 +81,9 @@ function WeightPlanModal({ isOpen, onClose, onSave, onRemove, startWeight, targe
 
           <div className="mt-8">
             <h3 className="text-[22px] font-semibold tracking-[-0.01em] text-text-primary">Définir votre rythme</h3>
-            <p className="mt-4 text-[15px] text-text-secondary">Je m&apos;engage à perdre</p>
+            <p className="mt-4 text-[15px] text-text-secondary">
+              Je m&apos;engage à {isGain ? 'prendre' : 'perdre'}
+            </p>
             <p className="mt-1 text-[34px] font-semibold tracking-[-0.02em] tabular-nums text-text-primary">
               {formatPace(pace, unit)}
             </p>
@@ -122,7 +128,13 @@ function WeightPlanModal({ isOpen, onClose, onSave, onRemove, startWeight, targe
                   {Math.round(previewPlan.totalWeeks)} semaines
                 </p>
               </div>
-            ) : null}
+            ) : (
+              <p className="mt-6 rounded-[18px] border border-white/10 bg-white/5 px-4 py-3 text-[13px] text-text-secondary">
+                {startWeight
+                  ? 'Ton objectif est égal à ton poids actuel : change-le dans Réglages pour planifier un rythme.'
+                  : 'Ajoute une pesée pour planifier ton rythme.'}
+              </p>
+            )}
           </div>
         </div>
 
@@ -136,7 +148,7 @@ function WeightPlanModal({ isOpen, onClose, onSave, onRemove, startWeight, targe
               Retirer le rythme de l&apos;objectif
             </button>
           ) : null}
-          <GlassButton size="lg" onClick={handleSave} className="w-full">
+          <GlassButton size="lg" onClick={handleSave} disabled={!canPlan} className="w-full">
             Enregistrer
           </GlassButton>
         </div>

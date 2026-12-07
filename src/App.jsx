@@ -310,10 +310,13 @@ function App() {
             settings={settings}
             stats={stats}
             onEditPlan={openPlanModal}
+            onOpenSettings={() => changeTab('settings')}
             measurements={sync.measurements}
             onSaveMeasurement={sync.saveMeasurement}
             onDeleteMeasurements={sync.deleteMeasurements}
             badges={badges}
+            photos={photos}
+            refreshPhotoUrls={refreshUrls}
           />
         )
       case 'settings':
@@ -362,6 +365,9 @@ function App() {
     badges,
     userId,
     stats,
+    changeTab,
+    photos,
+    refreshUrls,
   ])
 
   // Données locales affichées tout de suite ; écran de chargement seulement sans données locales (≤ 1,5 s).
