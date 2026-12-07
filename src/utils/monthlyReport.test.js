@@ -51,6 +51,19 @@ describe('reportTitle', () => {
 })
 
 describe('computeMonthlyReport', () => {
+  it('régularité et meilleure série du mois : même jeu de pesées (stats.adherenceIn / bestStreakIn)', () => {
+    const calls = []
+    const fake = {
+      ...stats,
+      adherenceIn: (from, to) => (calls.push(['adh', from, to]), { expected: 4, done: 3 }),
+      bestStreakIn: (from, to) => (calls.push(['best', from, to]), 3),
+    }
+    const r = computeMonthlyReport({ month: '2026-11', stats: fake, settings, now })
+    expect(r.adherence).toEqual({ expected: 4, done: 3 })
+    expect(r.bestStreak).toBe(3)
+    expect(calls).toEqual([['adh', '2026-11-09', '2026-11-30'], ['best', '2026-11-09', '2026-11-30']])
+  })
+
   it('novembre : borné au défi, tendance début → fin, min/max, régularité', () => {
     const r = computeMonthlyReport({ month: '2026-11', stats, settings, now })
     expect(r.from).toBe('2026-11-09')

@@ -6,6 +6,7 @@ import GlassButton from './ui/GlassButton'
 import PhotoCropModal from './PhotoCropModal'
 import usePhotoCrop from '../hooks/usePhotoCrop'
 import usePrefersReducedMotion from '../hooks/usePrefersReducedMotion'
+import { replaceHint, sameDayEntry } from '../utils/journal'
 import { PHOTO_LIBRARY_ACCEPT } from '../utils/photo'
 import { parseBoundedNumber } from '../utils/number'
 import { stepWeightText, toWeightFieldText, weightBounds } from '../utils/weightField'
@@ -59,6 +60,8 @@ function FileInput({ onChange, label }) {
 /**
  * Fenêtre « Nouvelle pesée » / « Modifier la pesée » : poids d'abord (pré-rempli avec la dernière pesée,
  * ±0,1), date, note ; photo facultative repliée. Bouton fermer + Échap (pile de dialogues).
+ * Une pesée par jour : si la date choisie a déjà une autre pesée, indication « Remplacera la pesée du… »
+ * et bouton « Remplacer » (jamais de remplacement silencieux).
  */
 function AddWeightModal({
   isOpen,
@@ -73,6 +76,7 @@ function AddWeightModal({
   getGhostUrl = null,
   isSaving = false,
   isSupabaseConfigured = false,
+  entries = null,
 }) {
   const isEdit = mode === 'edit'
   const titleId = useId()
@@ -101,6 +105,7 @@ function AddWeightModal({
   const existingPhotoUrl = getPhotoForDate?.(date)?.url ?? null
   const hasExistingPhoto = Boolean(existingPhotoUrl)
   const canSubmit = !hasPendingImage && !isCropOpen && !isSaving
+  const replaced = sameDayEntry(entries, date, initial?.id ?? null)
 
   useEffect(() => {
     if (isOpen) {
@@ -295,8 +300,14 @@ function AddWeightModal({
                 onChange={(event) => setDate(event.target.value)}
                 type="date"
                 className="glass-field h-12 w-full px-4 text-[15px]"
+                aria-describedby={replaced ? `${titleId}-replace` : undefined}
                 required
               />
+              {replaced ? (
+                <p id={`${titleId}-replace`} role="status" className="mt-2 text-[13px] font-medium text-accent-text">
+                  {replaceHint(replaced, unit)}
+                </p>
+              ) : null}
             </div>
             <div>
               <label htmlFor={`${titleId}-note`} className="section-label mb-2 block">
@@ -409,7 +420,7 @@ function AddWeightModal({
             disabled={!canSubmit}
             className="mt-6 w-full disabled:cursor-not-allowed disabled:opacity-40"
           >
-            {isSaving ? 'Enregistrement…' : 'Enregistrer'}
+            {isSaving ? 'Enregistrement…' : replaced ? 'Remplacer' : 'Enregistrer'}
           </GlassButton>
           {isEdit && onDelete ? (
             <button

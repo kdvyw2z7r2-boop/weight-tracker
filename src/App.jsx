@@ -94,8 +94,11 @@ function App() {
   // Stats du défi (source unique), transmises aux écrans.
   const stats = useChallengeStats(sync)
 
-  // Le plan ne s'ouvre plus tout seul : uniquement à la demande (Définir / Modifier un plan).
+  // Plan : un seul lieu d'édition, la carte Plan de Progrès (qui ouvre le planificateur).
+  // Accueil et Réglages y renvoient (changement d'onglet + défilement jusqu'à la carte).
   const openPlanModal = useCallback(() => setIsPlanModalOpen(true), [])
+  const [focusPlan, setFocusPlan] = useState(false)
+  const clearPlanFocus = useCallback(() => setFocusPlan(false), [])
   const closePlanModal = () => {
     setIsPlanModalOpen(false)
     if (!settings.planSetupComplete && settings.weeklyPace == null) {
@@ -153,6 +156,11 @@ function App() {
     setTab(nextTab)
     setPhotoFocusDate(null)
   }, [])
+
+  const goToPlan = useCallback(() => {
+    changeTab('progress')
+    setFocusPlan(true)
+  }, [changeTab])
 
   const { hasPhotoForDate, deleteDailyPhoto, isSupabaseConfigured } = sync
 
@@ -310,6 +318,8 @@ function App() {
             settings={settings}
             stats={stats}
             onEditPlan={openPlanModal}
+            focusPlan={focusPlan}
+            onPlanFocused={clearPlanFocus}
             onOpenSettings={() => changeTab('settings')}
             measurements={sync.measurements}
             onSaveMeasurement={sync.saveMeasurement}
@@ -326,7 +336,7 @@ function App() {
             settings={settings}
             stats={stats}
             updateSettings={updateSettings}
-            onEditPlan={openPlanModal}
+            onGoToPlan={goToPlan}
             push={push}
           />
         )
@@ -337,7 +347,7 @@ function App() {
             settings={settings}
             stats={stats}
             onAdd={() => openAddModal()}
-            onEditPlan={openPlanModal}
+            onGoToPlan={goToPlan}
             reviewData={{ photosByDate: sync.photosByDate, measurements: sync.measurements, badges, userId }}
           />
         )
@@ -349,6 +359,9 @@ function App() {
     settings,
     updateSettings,
     openPlanModal,
+    goToPlan,
+    focusPlan,
+    clearPlanFocus,
     openAddModal,
     handlePhotoPress,
     photoFocusDate,
@@ -415,6 +428,7 @@ function App() {
         getGhostUrl={ghostUrlForDate}
         isSaving={sync.isSaving}
         isSupabaseConfigured={sync.isSupabaseConfigured}
+        entries={sync.entries}
       />
       <AddPhotoFlow
         key={photoFlow ? `flow-${photoFlow.date}-${photoFlow.recropUrl ? 'recrop' : 'pick'}` : 'flow-closed'}

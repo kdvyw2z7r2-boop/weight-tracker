@@ -27,8 +27,11 @@ function Chevron({ open }) {
   )
 }
 
-/** « Défi & plan » : départ du défi, rythme visé (seul accès au plan dans les réglages), recommencer en option discrète. */
-function ChallengePlanSection({ entries, settings, updateSettings, onEditPlan }) {
+/**
+ * « Défi & plan » : départ du défi, résumé du plan (il se modifie dans Progrès, lieu unique : le lien
+ * change d'onglet et défile jusqu'à la carte Plan), recommencer en option discrète.
+ */
+function ChallengePlanSection({ entries, settings, updateSettings, onGoToPlan }) {
   const { show } = useToast()
   const today = todayIso()
   const [date, setDate] = useState(today)
@@ -64,9 +67,13 @@ function ChallengePlanSection({ entries, settings, updateSettings, onEditPlan })
           title="Plan de poids"
           detail={hasPlan ? `Rythme visé ${formatPace(settings.weeklyPace, settings.unit)}` : 'Aucun rythme défini'}
         >
-          <GlassButton variant="secondary" onClick={onEditPlan} className="shrink-0 px-4">
-            {hasPlan ? 'Modifier' : 'Définir'}
-          </GlassButton>
+          <button
+            type="button"
+            onClick={onGoToPlan}
+            className="press-button -mr-2 min-h-11 shrink-0 px-2 text-right text-[15px] font-semibold text-accent-text focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            Modifier dans Progrès
+          </button>
         </SettingsRow>
         {entries.length ? (
           <div>

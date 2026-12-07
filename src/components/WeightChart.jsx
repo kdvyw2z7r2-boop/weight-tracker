@@ -20,8 +20,8 @@ import { buildWeightChartModel, CHART_PERIODS } from '../utils/weightChartModel'
 import usePrefersReducedMotion from '../hooks/usePrefersReducedMotion'
 
 const RAW_DOT = 'var(--color-text-secondary)'
-const PLAN_STROKE = 'rgba(255, 192, 138, 0.42)'
-const GOAL_STROKE = 'rgba(255, 214, 10, 0.45)'
+const PLAN_STROKE = 'var(--color-plan-soft)'
+const GOAL_STROKE = 'var(--color-goal-soft)'
 
 /** Libellés de l'axe X : le premier ancré à gauche, le dernier à droite (jamais rognés). */
 function EdgeTick({ x, y, payload, index, visibleTicksCount, span }) {

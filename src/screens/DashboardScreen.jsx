@@ -24,9 +24,10 @@ function ScaleIcon() {
 /**
  * Accueil : 1) dernière pesée + tendance + écart depuis le départ ; 2) prochaine pesée ;
  * 3) progression vers l'objectif ; 4) graphique (tendance + pesées) ; 5) bilan de la semaine.
- * Une seule pesée dans le défi : carte « 2ᵉ pesée … » au lieu du graphique et de la progression.
+ * Une seule pesée dans le défi : carte « Ta tendance apparaîtra après ta 2ᵉ pesée » au lieu du graphique
+ * et de la progression (le jour de la pesée reste dans « Prochaine pesée »).
  */
-function DashboardScreen({ entries, settings, stats, onAdd, onEditPlan, reviewData = null }) {
+function DashboardScreen({ entries, settings, stats, onAdd, onGoToPlan, reviewData = null }) {
   const weightPlan = useMemo(() => {
     if (!settings.weeklyPace) return null
     const anchor = resolvePlanAnchor(settings, entries)
@@ -66,7 +67,7 @@ function DashboardScreen({ entries, settings, stats, onAdd, onEditPlan, reviewDa
       <NextWeighInCard entries={entries} settings={settings} onAdd={onAdd} className="animate-fade-up animate-stagger-1" />
 
       {hasEntries && !hasTrend ? (
-        <FirstTrendCard stats={stats} entries={entries} settings={settings} className="animate-fade-up animate-stagger-2" />
+        <FirstTrendCard stats={stats} settings={settings} className="animate-fade-up animate-stagger-2" />
       ) : null}
 
       {hasTrend ? (
@@ -86,9 +87,10 @@ function DashboardScreen({ entries, settings, stats, onAdd, onEditPlan, reviewDa
                   Plan {formatPace(weightPlan.weeklyPace, settings.unit)}
                 </p>
               ) : (
+                // Le plan se définit dans Progrès (lieu unique) : ce bouton y mène.
                 <button
                   type="button"
-                  onClick={onEditPlan}
+                  onClick={onGoToPlan}
                   className="press-button -my-2 min-h-11 px-2 text-[15px] font-semibold text-accent-text"
                 >
                   Définir un plan

@@ -19,9 +19,9 @@ import { localIsoDate } from '../../utils/dates'
 import { expectedWeightAt } from '../../utils/weightPlan'
 import usePrefersReducedMotion from '../../hooks/usePrefersReducedMotion'
 
-const RAW_DOT = 'rgba(235, 235, 245, 0.55)'
+const RAW_DOT = 'var(--color-chart-dot)'
 const PLAN_STROKE = 'var(--color-plan)'
-const GOAL_STROKE = 'rgba(255, 214, 10, 0.45)'
+const GOAL_STROKE = 'var(--color-goal-soft)'
 
 function EdgeTick({ x, y, payload, index, visibleTicksCount, span }) {
   const anchor = index === 0 ? 'start' : index === visibleTicksCount - 1 ? 'end' : 'middle'

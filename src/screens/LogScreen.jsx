@@ -9,7 +9,8 @@ import usePrefersReducedMotion from '../hooks/usePrefersReducedMotion'
 import { useToast } from '../hooks/useToast'
 import { formatDateCompact } from '../utils/locale'
 import { formatWeightWithUnit } from '../utils/format'
-import { groupEntriesByWeek } from '../utils/journal'
+import { dedupeAsc } from '../utils/challengeStats'
+import { groupEntriesByWeek, hideByPending, stillPendingIds } from '../utils/journal'
 
 const UNDO_DELAY_MS = 5000
 const HIGHLIGHT_MS = 1600
@@ -55,7 +56,17 @@ function LogScreen({
   unit,
 }) {
   const { show, dismiss } = useToast()
-  const { pendingIds, schedule, undo } = usePendingDelete(deleteEntries, UNDO_DELAY_MS, dismiss)
+  const entriesRef = useRef(entries)
+  useEffect(() => {
+    entriesRef.current = entries
+  }, [entries])
+  // Une pesée ré-enregistrée le même jour pendant le délai d'annulation (même id, createdAt neuf)
+  // n'est pas supprimée à l'échéance : la nouvelle valeur l'emporte.
+  const commitDeletes = (ids, versions) => {
+    const toDelete = stillPendingIds(ids, versions, entriesRef.current)
+    if (toDelete.length) deleteEntries(toDelete)
+  }
+  const { pendingIds, schedule, undo } = usePendingDelete(commitDeletes, UNDO_DELAY_MS, dismiss)
   const reducedMotion = usePrefersReducedMotion()
   const [editing, setEditing] = useState(null)
   const [highlighted, setHighlighted] = useState(null)
@@ -64,15 +75,16 @@ function LogScreen({
   useEffect(() => () => clearTimeout(highlightTimer.current), [])
 
   const handleDelete = (id) => {
-    schedule(id)
+    schedule(id, entries.find((entry) => entry.id === id)?.createdAt ?? null)
     show('Pesée supprimée', {
       duration: UNDO_DELAY_MS,
       action: { label: 'Annuler', onClick: () => undo(id) },
     })
   }
 
+  // Une ligne par jour (doublons : la plus récente, comme les stats), ordre décroissant.
   const visibleEntries = useMemo(
-    () => entries.filter((entry) => !pendingIds.has(entry.id)),
+    () => dedupeAsc(hideByPending(entries, pendingIds)).reverse(),
     [entries, pendingIds],
   )
 
@@ -187,6 +199,7 @@ function LogScreen({
         getPhotoForDate={getPhotoForDate}
         isSaving={isSaving}
         isSupabaseConfigured={isSupabaseConfigured}
+        entries={visibleEntries}
       />
     </section>
   )

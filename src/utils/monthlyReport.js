@@ -1,4 +1,3 @@
-import { bestScheduleStreak } from './challengeStats'
 import { localIsoDate } from './dates'
 import { listMeasurements, MEASUREMENT_ZONES, normalizeMeasurement } from './measurements'
 
@@ -103,7 +102,7 @@ function measurementDeltas(list, from, to) {
  *      min, max (pesées brutes), pacePerWeek | null, measurements { zones, total },
  *      adherence { expected, done }, bestStreak, badges[], photoPair { before, after } | null }
  */
-export function computeMonthlyReport({ month, stats, settings = {}, measurements = null, photos = [], badges = [], now = new Date() }) {
+export function computeMonthlyReport({ month, stats, measurements = null, photos = [], badges = [], now = new Date() }) {
   const today = localIsoDate(now)
   const bounds = monthBounds(month)
   const challengeStart = stats?.start?.date ?? null
@@ -149,13 +148,7 @@ export function computeMonthlyReport({ month, stats, settings = {}, measurements
 
   const weights = inMonth.map((point) => point.weight)
   const adherence = stats.adherenceIn ? stats.adherenceIn(from, to) : { expected: 0, done: 0 }
-  const bestStreak = bestScheduleStreak({
-    schedule: settings?.weighInSchedule,
-    entries: stats.entriesInChallenge ?? [],
-    from,
-    to,
-    now,
-  })
+  const bestStreak = stats.bestStreakIn ? stats.bestStreakIn(from, to) : 0
 
   const monthPhotos = (photos ?? []).filter((photo) => photo?.date >= from && photo.date <= to)
   const photoPair = monthPhotos.length >= 2 ? { before: monthPhotos[0], after: monthPhotos.at(-1) } : null

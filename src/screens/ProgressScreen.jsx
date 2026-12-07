@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import GlassCard from '../components/ui/GlassCard'
 import ChallengeChart from '../components/progress/ChallengeChart'
 import PlanCard from '../components/progress/PlanCard'
@@ -26,6 +26,8 @@ function ProgressScreen({
   settings,
   stats,
   onEditPlan,
+  focusPlan = false,
+  onPlanFocused,
   onOpenSettings,
   measurements = [],
   onSaveMeasurement,
@@ -48,6 +50,17 @@ function ProgressScreen({
       startDate: anchor.startDate,
     })
   }, [settings.weeklyPace, settings.targetWeight, anchor])
+
+  // Arrivée depuis Accueil / Réglages (« Modifier dans Progrès ») : défile jusqu'à la carte Plan.
+  useEffect(() => {
+    if (!focusPlan) return undefined
+    const frame = requestAnimationFrame(() => {
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      document.getElementById('plan-card')?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
+      onPlanFocused?.()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [focusPlan, onPlanFocused])
 
   const subtitle = stats.start
     ? `Depuis le défi · ${formatDateCompact(stats.start.date)} → aujourd’hui`
@@ -132,7 +145,7 @@ function ProgressScreen({
         )}
       </GlassCard>
 
-      <div className="animate-fade-up animate-stagger-2">
+      <div id="plan-card" className="animate-fade-up animate-stagger-2 scroll-mt-4">
         <PlanCard plan={plan} stats={stats} today={today} onEditPlan={onEditPlan} />
       </div>
 

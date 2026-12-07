@@ -16,6 +16,16 @@ function ProfileSection({ settings, profileComplete, updateSettings, onUnitChang
   const [draft, setDraft] = useState({ height: null, targetWeight: null })
   const lbs = settings.unit === 'lbs'
 
+  // Un seul des deux champs saisi : le brouillon est gardé et on dit ce qui manque (rien n'est perdu en silence).
+  const hasHeight = Number.isFinite(draft.height)
+  const hasTarget = Number.isFinite(draft.targetWeight)
+  const missingHint =
+    profileComplete || hasHeight === hasTarget
+      ? null
+      : hasHeight
+        ? 'Ajoute aussi ton objectif pour enregistrer'
+        : 'Ajoute aussi ta taille pour enregistrer'
+
   const commit = (field, value) => {
     if (profileComplete) {
       updateSettings({ [field]: value, profileSetAt: settings.profileSetAt ?? Date.now() })
@@ -57,6 +67,11 @@ function ProfileSection({ settings, profileComplete, updateSettings, onUnitChang
             onCommit={(targetWeight) => commit('targetWeight', targetWeight)}
           />
         </div>
+        {missingHint ? (
+          <p role="status" className="-mt-1 text-[13px] font-medium text-accent-text">
+            {missingHint}
+          </p>
+        ) : null}
         <div className="flex items-center justify-between gap-4">
           <p className="text-[15px] font-medium text-text-primary">Unité</p>
           <SegmentedControl

@@ -22,6 +22,12 @@
   --color-grid: rgba(255, 255, 255, 0.08);
   --color-axis: #8e8e93;
   --color-track: rgba(118, 118, 128, 0.32);
+  /* Graphiques : variantes translucides (pesées brutes, plan et objectif en pointillés, curseur). */
+  --color-chart-dot: rgba(235, 235, 245, 0.55);
+  --color-chart-dot-stroke: rgba(235, 235, 245, 0.6);
+  --color-plan-soft: rgba(255, 192, 138, 0.42);
+  --color-goal-soft: rgba(255, 214, 10, 0.45);
+  --color-chart-cursor: rgba(255, 255, 255, 0.28);
 
   /* Surfaces opaques iOS : cartes (systemGray6 sombre), surfaces élevées / champs (systemGray5). */
   --color-bg-card: #1c1c1e;

@@ -4,7 +4,11 @@ import {
   entryDayLabel,
   formatEntryDelta,
   groupEntriesByWeek,
+  hideByPending,
   monthNavBounds,
+  replaceHint,
+  sameDayEntry,
+  stillPendingIds,
   monthTitle,
   shiftMonth,
 } from './journal'
@@ -142,5 +146,56 @@ describe('navigation entre mois', () => {
     expect(monthNavBounds({ challengeStart: '2026-10-15', now: NOW })).toEqual({ min: '2026-10', max: '2026-12' })
     expect(monthNavBounds({ challengeStart: null, firstEntryDate: '2026-09-03', now: NOW })).toEqual({ min: '2026-09', max: '2026-12' })
     expect(monthNavBounds({ challengeStart: null, now: NOW })).toEqual({ min: '2026-12', max: '2026-12' })
+  })
+})
+
+describe('doublons du même jour (comme les stats)', () => {
+  it('groupEntriesByWeek : une ligne par jour (createdAt le plus récent), moyenne sans doublon', () => {
+    const list = [
+      { id: 'a', date: '2026-12-07', weight: 80, createdAt: 1 },
+      { id: 'b', date: '2026-12-07', weight: 82, createdAt: 5 },
+      { id: 'c', date: '2026-12-08', weight: 81, createdAt: 2 },
+    ]
+    const [week] = groupEntriesByWeek(list)
+    expect(week.items.map((i) => i.entry.id)).toEqual(['c', 'b'])
+    expect(week.count).toBe(2)
+    expect(week.avg).toBe(81.5)
+  })
+})
+
+describe('suppression annulable et ré-ajout le même jour', () => {
+  const list = [
+    { id: 'a', date: '2026-12-07', weight: 80, createdAt: 1 },
+    { id: 'b', date: '2026-12-06', weight: 81, createdAt: 2 },
+  ]
+  it('hideByPending masque la version supprimée seulement', () => {
+    const pending = new Map([['a', 1]])
+    expect(hideByPending(list, pending).map((e) => e.id)).toEqual(['b'])
+    // Pesée ré-enregistrée ce jour-là (même id, createdAt neuf) : de nouveau visible.
+    const readded = [{ ...list[0], weight: 79, createdAt: 9 }, list[1]]
+    expect(hideByPending(readded, pending).map((e) => e.id)).toEqual(['a', 'b'])
+  })
+  it('stillPendingIds : la suppression différée ne retire pas une pesée ré-enregistrée', () => {
+    const pending = new Map([['a', 1], ['b', 2]])
+    const readded = [{ ...list[0], weight: 79, createdAt: 9 }, list[1]]
+    expect(stillPendingIds(['a', 'b'], pending, readded)).toEqual(['b'])
+    expect(stillPendingIds(['a'], pending, list)).toEqual(['a'])
+    expect(stillPendingIds(['x'], new Map(), list)).toEqual(['x'])
+  })
+})
+
+describe('remplacement d’une pesée du même jour', () => {
+  const list = [
+    { id: 'a', date: '2026-12-04', weight: 80, createdAt: 1 },
+    { id: 'b', date: '2026-12-05', weight: 81, createdAt: 2 },
+  ]
+  it('sameDayEntry ignore la pesée en cours de modification', () => {
+    expect(sameDayEntry(list, '2026-12-04')?.id).toBe('a')
+    expect(sameDayEntry(list, '2026-12-04', 'a')).toBeNull()
+    expect(sameDayEntry(list, '2026-12-04', 'b')?.id).toBe('a')
+    expect(sameDayEntry(list, '2026-12-06')).toBeNull()
+  })
+  it('replaceHint : « Remplacera la pesée du 4 déc. (80,0 kg) »', () => {
+    expect(replaceHint(list[0], 'kg', NOW)).toBe('Remplacera la pesée du 4 déc. (80,0\u00A0kg)')
   })
 })

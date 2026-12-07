@@ -15,4 +15,4 @@ export const CHART_COLORS = {
 
 /** Repères d'axe discrets et curseur vertical des infobulles (graphiques épurés). */
 export const AXIS_TICK = { fontSize: 11, fill: 'var(--color-axis)', fontWeight: 500 }
-export const CURSOR = { stroke: 'rgba(255,255,255,0.28)', strokeWidth: 1 }
+export const CURSOR = { stroke: 'var(--color-chart-cursor)', strokeWidth: 1 }

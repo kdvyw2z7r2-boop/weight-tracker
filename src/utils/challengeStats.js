@@ -41,7 +41,8 @@ const maintainTolerance = (unit) => (unit === 'lbs' ? 1 : 0.5)
 
 /**
  * Le profil (taille, objectif) a-t-il été renseigné par l'utilisateur ? Drapeau `profileSetAt`,
- * sinon (utilisateurs existants) : valeur différente du défaut, plan ou rythme de pesée personnalisé.
+ * sinon (utilisateurs existants) : plan défini ou valeur différente du défaut. Un rythme de pesée
+ * personnalisé ne dit rien de la taille ni de l'objectif : il ne compte pas.
  */
 export function isProfileSet(settings) {
   if (!settings) return false
@@ -49,13 +50,7 @@ export function isProfileSet(settings) {
   if (settings.weeklyPace != null || settings.planStartDate) return true
   const defaultTarget =
     settings.unit === 'lbs' ? convertWeightValue(defaultSettings.targetWeight, 'lbs') : defaultSettings.targetWeight
-  if (settings.height !== defaultSettings.height || Number(settings.targetWeight) !== defaultTarget) return true
-  if (settings.weighInSchedule) {
-    const own = normalizeWeighInSchedule(settings.weighInSchedule, settings.reminderTime)
-    const fallback = normalizeWeighInSchedule(null, settings.reminderTime)
-    if (JSON.stringify(own) !== JSON.stringify(fallback)) return true
-  }
-  return false
+  return settings.height !== defaultSettings.height || Number(settings.targetWeight) !== defaultTarget
 }
 
 /** 'loss' | 'gain' | 'maintain' selon le départ et l'objectif ; null si l'un manque. */
@@ -81,7 +76,7 @@ export function resolveGoalDirection(settings, entries) {
 }
 
 /** Une pesée par jour (doublons legacy : la plus récente gagne), ordre chronologique. */
-function dedupeAsc(entries) {
+export function dedupeAsc(entries) {
   const byDate = new Map()
   for (const entry of entries ?? []) {
     if (!entry?.date || !Number.isFinite(Number(entry.weight))) continue
@@ -248,7 +243,7 @@ function computeEta({ goal, current, trendValue, pace, entriesInChallenge }) {
  * - trend { value, series[{ date, weight, trend }] } ; hasTrend : ≥ 2 pesées dans le défi.
  * - pace { perWeek (unité de l'utilisateur/sem.), perDay, windowDays, points } | null.
  * - deltaFromStart { trend, raw } ; progressPct 0–100 | null ; eta { date, reason }.
- * - adherence { expected, done } depuis le départ ; adherenceIn(from, to) ; streak ; bestStreak.
+ * - adherence { expected, done } depuis le départ ; adherenceIn(from, to) ; streak ; bestStreak ; bestStreakIn(from, to).
  * - isGood(delta) : true / false / null selon la direction de l'objectif.
  */
 export function computeChallengeStats({ entries = [], settings = {}, photosByDate = null, measurements = null, now = new Date() } = {}) {
@@ -308,7 +303,10 @@ export function computeChallengeStats({ entries = [], settings = {}, photosByDat
     scheduleAdherence({ schedule, entries: all, from: from && rangeFrom < from ? from : rangeFrom, to: rangeTo, now })
   const adherence = from ? adherenceIn(from, todayIso) : { expected: 0, done: 0 }
   const streak = from ? scheduleStreak({ schedule, entries: all, from, now }) : 0
-  const bestStreak = from ? bestScheduleStreak({ schedule, entries: all, from, to: todayIso, now }) : 0
+  // Même jeu de pesées et même borne de départ que adherenceIn (rapport du mois cohérent).
+  const bestStreakIn = (rangeFrom, rangeTo) =>
+    bestScheduleStreak({ schedule, entries: all, from: from && rangeFrom < from ? from : rangeFrom, to: rangeTo, now })
+  const bestStreak = from ? bestStreakIn(from, todayIso) : 0
 
   const direction = goal?.direction ?? null
   const height = Number(settings?.height)
@@ -329,6 +327,7 @@ export function computeChallengeStats({ entries = [], settings = {}, photosByDat
     eta,
     adherence,
     adherenceIn,
+    bestStreakIn,
     streak,
     bestStreak,
     bmi,

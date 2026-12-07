@@ -6,7 +6,6 @@ import {
   computeBadges,
   formatBadgeProgress,
   formatBadgeRemaining,
-  longestStreak,
   newlyEarned,
   nextBadges,
 } from './badges'
@@ -88,11 +87,6 @@ describe('computeBadges — objectif', () => {
 })
 
 describe('computeBadges — régularité', () => {
-  it('longestStreak = plus longue série (pas seulement l’actuelle)', () => {
-    const dates = ['2026-10-01', '2026-10-02', '2026-10-03', '2026-10-04', '2026-10-05', '2026-10-06', '2026-10-07', '2026-10-09', '2026-10-10']
-    expect(longestStreak(dates)).toEqual({ length: 7, reachedAt: { 7: '2026-10-07' } })
-  })
-
   it('streak-7 : earnedAt = 7e pesée prévue honorée d’affilée, même si la série est rompue depuis', () => {
     const list = entries(Array.from({ length: 8 }, (_, i) => [`2026-10-${String(i + 1).padStart(2, '0')}`, 80]).concat([['2026-10-20', 80]]))
     const b = byId(computeBadges({ entries: list, settings: base, today: '2026-10-25' }))
@@ -107,11 +101,6 @@ describe('computeBadges — régularité', () => {
     const settings = { ...base, weighInSchedule: { mode: 'weekdays', days: [1, 3, 5] } }
     const b = byId(computeBadges({ entries: entries(days.map((d) => [d, 80])), settings, today: '2026-11-17' }))
     expect(b['streak-7'].earnedAt).toBe('2026-11-16')
-  })
-
-  it('série à cheval sur un changement d’heure (TZ locale) reste consécutive', () => {
-    const dates = ['2026-10-24', '2026-10-25', '2026-10-26', '2026-10-27', '2026-10-28', '2026-10-29', '2026-10-30', '2026-10-31', '2026-11-01', '2026-11-02']
-    expect(longestStreak(dates).length).toBe(10)
   })
 })
 

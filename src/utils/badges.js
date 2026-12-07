@@ -26,27 +26,6 @@ export const BADGES = [
 ]
 
 const round1 = (value) => Math.round(value * 10) / 10
-const dayNumber = (iso) => {
-  const [y, m, d] = iso.split('-').map(Number)
-  return Date.UTC(y, m - 1, d) / 86400000
-}
-
-/** Plus longue série de jours consécutifs + date à laquelle chaque palier (7, 30) a été atteint la 1re fois. */
-export function longestStreak(dates, tiers = STREAK_TIERS) {
-  const days = [...new Set(dates)].sort()
-  let length = 0
-  let run = 0
-  let previous = null
-  const reachedAt = {}
-  for (const date of days) {
-    const current = dayNumber(date)
-    run = previous != null && current - previous === 1 ? run + 1 : 1
-    previous = current
-    length = Math.max(length, run)
-    for (const tier of tiers) if (run === tier && !reachedAt[tier]) reachedAt[tier] = date
-  }
-  return { length, reachedAt }
-}
 
 function toMeasurementList(measurements) {
   if (Array.isArray(measurements)) {

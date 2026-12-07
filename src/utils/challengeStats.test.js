@@ -214,11 +214,13 @@ describe('isProfileSet', () => {
     expect(isProfileSet(defaultSettings)).toBe(false)
     expect(isProfileSet({ ...defaultSettings, unit: 'lbs', targetWeight: 154.32 })).toBe(false)
   })
-  it('utilisateur existant : valeur modifiée, plan ou rythme de pesée personnalisé', () => {
+  it('utilisateur existant : valeur modifiée ou plan', () => {
     expect(isProfileSet({ ...defaultSettings, targetWeight: 72 })).toBe(true)
     expect(isProfileSet({ ...defaultSettings, height: 165 })).toBe(true)
     expect(isProfileSet({ ...defaultSettings, weeklyPace: 0.4 })).toBe(true)
-    expect(isProfileSet({ ...defaultSettings, weighInSchedule: lmv })).toBe(true)
+  })
+  it('un rythme de pesée personnalisé ne vaut pas profil renseigné', () => {
+    expect(isProfileSet({ ...defaultSettings, weighInSchedule: lmv })).toBe(false)
   })
 })
 

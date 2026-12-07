@@ -11,7 +11,7 @@ import WeighInSection from '../components/settings/WeighInSection'
 import { useToast } from '../hooks/useToast'
 import { isProfileSet } from '../utils/challengeStats'
 
-function SettingsScreen({ entriesApi, settings, stats, updateSettings, onEditPlan, push }) {
+function SettingsScreen({ entriesApi, settings, stats, updateSettings, onGoToPlan, push }) {
   const { show } = useToast()
   const [isClearOpen, setIsClearOpen] = useState(false)
   const profileComplete = stats?.profileComplete ?? isProfileSet(settings)
@@ -82,7 +82,7 @@ function SettingsScreen({ entriesApi, settings, stats, updateSettings, onEditPla
         entries={entriesApi.entries}
         settings={settings}
         updateSettings={updateSettings}
-        onEditPlan={onEditPlan}
+        onGoToPlan={onGoToPlan}
       />
 
       <WeighInSection

@@ -18,7 +18,7 @@ function EdgeTick({ x, y, payload, index, visibleTicksCount, span }) {
 /** Palier : petit anneau discret posé sur la trajectoire. */
 function CheckpointRing({ cx, cy }) {
   if (cx == null || cy == null) return null
-  return <circle cx={cx} cy={cy} r={3.5} fill="var(--color-bg-elevated)" stroke="rgba(235,235,245,0.6)" strokeWidth={1.5} />
+  return <circle cx={cx} cy={cy} r={3.5} fill="var(--color-bg-elevated)" stroke="var(--color-chart-dot-stroke)" strokeWidth={1.5} />
 }
 
 /** Trajectoire du plan : courbe accent + dégradé, paliers en anneaux discrets, arrivée mise en valeur. */

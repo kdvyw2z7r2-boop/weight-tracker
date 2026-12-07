@@ -36,8 +36,14 @@ export function createPendingQueue(onCommitMany, delayMs, onFlush) {
   }
 }
 
+/**
+ * Suppressions annulables. `pendingIds` : Map id → version (ex. createdAt de la pesée supprimée,
+ * null si sans objet) ; `onCommitMany(ids, versions)` reçoit les versions planifiées pour ne pas
+ * supprimer un élément ré-enregistré entre-temps.
+ */
 function usePendingDelete(onCommitMany, delayMs = 5000, onFlush) {
-  const [pendingIds, setPendingIds] = useState(() => new Set())
+  const [pendingIds, setPendingIds] = useState(() => new Map())
+  const versionsRef = useRef(new Map())
   const commitRef = useRef(onCommitMany)
   const flushRef = useRef(onFlush)
   const queueRef = useRef(null)
@@ -48,11 +54,14 @@ function usePendingDelete(onCommitMany, delayMs = 5000, onFlush) {
   })
 
   useEffect(() => {
+    const versions = versionsRef.current
     const queue = createPendingQueue(
       (ids) => {
-        commitRef.current(ids)
+        const snapshot = new Map(ids.map((id) => [id, versions.get(id) ?? null]))
+        ids.forEach((id) => versions.delete(id))
+        commitRef.current(ids, snapshot)
         setPendingIds((prev) => {
-          const next = new Set(prev)
+          const next = new Map(prev)
           ids.forEach((id) => next.delete(id))
           return next
         })
@@ -68,15 +77,17 @@ function usePendingDelete(onCommitMany, delayMs = 5000, onFlush) {
     }
   }, [delayMs])
 
-  const schedule = useCallback((id) => {
+  const schedule = useCallback((id, version = null) => {
+    versionsRef.current.set(id, version)
     queueRef.current?.schedule(id)
-    setPendingIds((prev) => new Set(prev).add(id))
+    setPendingIds((prev) => new Map(prev).set(id, version))
   }, [])
 
   const undo = useCallback((id) => {
+    versionsRef.current.delete(id)
     queueRef.current?.undo(id)
     setPendingIds((prev) => {
-      const next = new Set(prev)
+      const next = new Map(prev)
       next.delete(id)
       return next
     })

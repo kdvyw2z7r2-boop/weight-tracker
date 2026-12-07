@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { etaLabel, lastWeighInLabel, secondWeighInLabel, signedPerWeek, trendLabel } from './dashboardCopy'
+import { etaLabel, lastWeighInLabel, signedPerWeek, trendLabel } from './dashboardCopy'
 
 const NOW = new Date(2026, 11, 7, 10) // lundi 7 déc. 2026
 
@@ -47,23 +47,3 @@ describe('etaLabel', () => {
   })
 })
 
-describe('secondWeighInLabel', () => {
-  it('jour prévu à venir', () => {
-    expect(secondWeighInLabel({ date: '2026-12-09', isToday: false, isOverdue: false }, NOW)).toBe(
-      '2ᵉ pesée mercredi 9 déc. pour voir ta tendance',
-    )
-  })
-  it('aujourd’hui / en retard', () => {
-    expect(secondWeighInLabel({ date: '2026-12-07', isToday: true, isOverdue: false }, NOW)).toBe(
-      '2ᵉ pesée aujourd’hui pour voir ta tendance',
-    )
-    expect(secondWeighInLabel({ date: '2026-12-05', isToday: false, isOverdue: true }, NOW)).toBe(
-      '2ᵉ pesée dès aujourd’hui pour voir ta tendance',
-    )
-  })
-  it('demain', () => {
-    expect(secondWeighInLabel({ date: '2026-12-08', isToday: false, isOverdue: false }, NOW)).toBe(
-      '2ᵉ pesée demain pour voir ta tendance',
-    )
-  })
-})

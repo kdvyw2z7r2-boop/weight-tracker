@@ -1,9 +1,6 @@
-import { useMemo } from 'react'
 import GlassCard from '../ui/GlassCard'
 import CardTitle from './CardTitle'
 import { formatWeightWithUnit } from '../../utils/format'
-import { secondWeighInLabel } from '../../utils/dashboardCopy'
-import { nextWeighIn } from '../../utils/weighInSchedule'
 
 function TrendIcon() {
   return (
@@ -14,15 +11,13 @@ function TrendIcon() {
   )
 }
 
-/** Une seule pesée dans le défi : au lieu du graphique et de la progression à 0, la prochaine étape. */
-function FirstTrendCard({ stats, entries, settings, className = '' }) {
-  const next = useMemo(
-    () => nextWeighIn({ schedule: settings.weighInSchedule, entries, now: new Date() }),
-    [settings.weighInSchedule, entries],
-  )
+/**
+ * Une seule pesée dans le défi : au lieu du graphique et de la progression à 0, ce qui vient ensuite.
+ * Le jour de la prochaine pesée est déjà donné par la carte « Prochaine pesée » : pas de doublon ici.
+ */
+function FirstTrendCard({ stats, settings, className = '' }) {
   const goal = stats.goal
-  const ordinal = stats.entriesInChallenge.length ? '2ᵉ' : '1ʳᵉ'
-  const title = secondWeighInLabel(next.isDone ? { date: next.nextDate } : next).replace('2ᵉ', ordinal)
+  const title = 'Ta tendance apparaîtra après ta 2ᵉ pesée'
 
   return (
     <GlassCard as="section" aria-labelledby="first-trend-title" className={`flex gap-3 px-5 py-4 ${className}`}>

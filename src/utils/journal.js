@@ -1,8 +1,9 @@
 import { addMonths, endOfMonth, format, getDaysInMonth, parseISO } from 'date-fns'
 import { fr } from 'date-fns/locale'
-import { scheduleAdherence, scheduledDays } from './challengeStats'
+import { dedupeAsc, scheduleAdherence, scheduledDays } from './challengeStats'
 import { localIsoDate } from './dates'
 import { formatWeightWithUnit } from './format'
+import { formatDateCompact } from './locale'
 import { weekBounds } from './weeklyReview'
 
 /** Journal : liste par semaine et calendrier de régularité. Fonctions pures. */
@@ -35,7 +36,8 @@ export function entryDayLabel(iso, now = new Date()) {
  * et { type: 'challenge-start', date } placé sous la première pesée du défi.
  */
 export function groupEntriesByWeek(entriesDesc, { challengeStart = null } = {}) {
-  const list = [...(entriesDesc ?? [])].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+  // Doublons du même jour : la plus récente (createdAt), comme les stats.
+  const list = dedupeAsc(entriesDesc).reverse()
   if (!list.length) return []
   const weeks = []
   let current = null
@@ -78,6 +80,39 @@ export function groupEntriesByWeek(entriesDesc, { challengeStart = null } = {}) 
     count: weights.length,
     avg: round2(weights.reduce((sum, w) => sum + w, 0) / weights.length),
   }))
+}
+
+/**
+ * Suppression annulable : `pending` = Map id → createdAt de la version supprimée. Une pesée
+ * ré-enregistrée le même jour (même id, createdAt neuf) n'est plus masquée.
+ */
+const isPendingVersion = (pending, entry) =>
+  pending.has(entry.id) && (pending.get(entry.id) == null || pending.get(entry.id) === entry.createdAt)
+
+export function hideByPending(entries, pending) {
+  if (!pending?.size) return entries
+  return entries.filter((entry) => !isPendingVersion(pending, entry))
+}
+
+/** Ids à supprimer réellement à l'échéance : pas ceux dont la pesée a été ré-enregistrée entre-temps. */
+export function stillPendingIds(ids, pending, entries) {
+  const byId = new Map((entries ?? []).map((entry) => [entry.id, entry]))
+  return ids.filter((id) => {
+    const entry = byId.get(id)
+    return !entry || !pending?.has(id) || isPendingVersion(pending, entry)
+  })
+}
+
+/** Pesée existante à cette date (autre que celle en cours de modification), sinon null. */
+export function sameDayEntry(entries, date, excludeId = null) {
+  if (!date) return null
+  const sameDay = dedupeAsc((entries ?? []).filter((entry) => entry.date === date && entry.id !== excludeId))
+  return sameDay.at(-1) ?? null
+}
+
+/** « Remplacera la pesée du 4 déc. (80,0 kg) ». */
+export function replaceHint(entry, unit = 'kg', now = new Date()) {
+  return `Remplacera la pesée du ${formatDateCompact(entry.date, now)} (${formatWeightWithUnit(entry.weight, unit)})`
 }
 
 /** « Décembre 2026 ». */

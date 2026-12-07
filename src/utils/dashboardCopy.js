@@ -51,14 +51,3 @@ export function etaLabel(eta, now = new Date()) {
   }
 }
 
-/** « 2ᵉ pesée mercredi 9 déc. pour voir ta tendance » (aujourd’hui, demain, dès aujourd’hui si en retard). */
-export function secondWeighInLabel(next, now = new Date()) {
-  let when = 'bientôt'
-  if (next?.isOverdue) when = 'dès aujourd’hui'
-  else if (next?.isToday) when = 'aujourd’hui'
-  else if (next?.date) {
-    const date = parseISO(next.date)
-    when = differenceInCalendarDays(date, now) === 1 ? 'demain' : format(date, 'EEEE d MMM', { locale: fr })
-  }
-  return `2ᵉ pesée ${when} pour voir ta tendance`
-}
