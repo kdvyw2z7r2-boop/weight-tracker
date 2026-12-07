@@ -236,17 +236,39 @@ function PhotoComparer({ before, after, mode = 'side', slots, onImageError, onRe
   if (mode === 'curtain') return <Curtain {...single} />
   if (mode === 'fade') return <Fade {...single} />
 
+  const sides = [
+    { key: 'before', photo: before, text: `Avant · ${formatDateCompact(before.date)}` },
+    { key: 'after', photo: after, text: `Après · ${formatDateCompact(after.date)}` },
+  ]
   return (
-    <div className="grid grid-cols-2 gap-2">
-      <div className={`${FRAME} ${MAX_H}`}>
-        <PhotoImage photo={before} onImageError={onImageError} onRetryUrl={onRetryUrl} />
-        <Label>Avant · {formatDateCompact(before.date)}</Label>
-      </div>
-      <div className={`${FRAME} ${MAX_H}`}>
-        <PhotoImage photo={after} onImageError={onImageError} onRetryUrl={onRetryUrl} />
-        <Label>Après · {formatDateCompact(after.date)}</Label>
-      </div>
+    <div className="grid grid-cols-2 gap-2" role={slots ? 'radiogroup' : undefined} aria-label={slots ? 'Photo à modifier' : undefined}>
+      {sides.map((side) => (
+        <div key={side.key} className={`${FRAME} ${MAX_H}`}>
+          <PhotoImage photo={side.photo} onImageError={onImageError} onRetryUrl={onRetryUrl} />
+          {slots ? <SlotLabel slot={side.key} text={side.text} slots={slots} /> : <Label>{side.text}</Label>}
+        </div>
+      ))}
     </div>
+  )
+}
+
+/** Étiquette en bas du cadre (côte à côte) qui sert aussi de sélecteur « Photo à modifier ». */
+function SlotLabel({ slot, text, slots }) {
+  const active = slots.active === slot
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={active}
+      onClick={() => slots.onChange(slot)}
+      className="absolute inset-x-0 bottom-0 flex min-h-[44px] items-end justify-start p-2 outline-none focus-visible:[&>span]:ring-2 focus-visible:[&>span]:ring-accent"
+    >
+      <span
+        className={`block min-w-0 truncate rounded-full px-2.5 py-1 text-[11px] font-semibold ${active ? SLOT_TONES[slot] : DARK_PILL}`}
+      >
+        {text}
+      </span>
+    </button>
   )
 }
 

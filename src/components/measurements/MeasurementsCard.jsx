@@ -38,10 +38,14 @@ function Sparkline({ points }) {
   )
 }
 
-const deltaTone = (delta) => (delta == null ? 'text-text-secondary' : delta < 0 ? 'text-good-text' : delta > 0 ? 'text-danger-text' : 'text-text-secondary')
+/** Couleur d'un écart de cm : seulement en perte de poids (baisse = bien) ; neutre sinon (prise, maintien). */
+const toneFor = (direction) => (delta) => {
+  if (delta == null || delta === 0 || direction !== 'loss') return 'text-text-primary'
+  return delta < 0 ? 'text-good-text' : 'text-danger-text'
+}
 
 /** Section « Mensurations » (Progrès) : cumul depuis le départ, mini-courbes, relevés, saisie. */
-function MeasurementsCard({ measurements, challengeStartDate, onSave, onDeleteMany }) {
+function MeasurementsCard({ measurements, challengeStartDate, direction = null, onSave, onDeleteMany }) {
   const { show, dismiss } = useToast()
   const [sheet, setSheet] = useState(null)
   const [showList, setShowList] = useState(false)
@@ -72,6 +76,7 @@ function MeasurementsCard({ measurements, challengeStartDate, onSave, onDeleteMa
     [schedule, show, undo],
   )
 
+  const deltaTone = toneFor(direction)
   const zones = MEASUREMENT_ZONES.filter(({ key }) => progress.byZone[key])
 
   return (
@@ -127,12 +132,17 @@ function MeasurementsCard({ measurements, challengeStartDate, onSave, onDeleteMa
         </ul>
       ) : null}
 
-      <div className="mt-4 flex flex-wrap gap-2">
-        <GlassButton onClick={openAdd} className="flex-1">
-          Ajouter des mesures
+      <div className="mt-4 flex gap-2">
+        <GlassButton onClick={openAdd} className="min-w-0 flex-1 whitespace-nowrap px-4">
+          Nouveau relevé
         </GlassButton>
         {visible.length ? (
-          <GlassButton variant="secondary" onClick={() => setShowList((value) => !value)} aria-expanded={showList}>
+          <GlassButton
+            variant="secondary"
+            onClick={() => setShowList((value) => !value)}
+            aria-expanded={showList}
+            className="shrink-0 whitespace-nowrap px-4"
+          >
             {showList ? 'Masquer' : `Relevés (${visible.length})`}
           </GlassButton>
         ) : null}

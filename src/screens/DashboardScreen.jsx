@@ -1,35 +1,33 @@
 import { useMemo } from 'react'
 import GlassCard from '../components/ui/GlassCard'
-import ProgressRing from '../components/ProgressRing'
 import WeightChart from '../components/WeightChart'
 import NextWeighInCard from '../components/NextWeighInCard'
 import WeeklyReviewCard from '../components/review/WeeklyReviewCard'
-import useAnimatedNumber from '../hooks/useAnimatedNumber'
-import { getChallengeEntries, resolveChallengeStart } from '../utils/challenge'
-import { formatDateLong, formatDateShort } from '../utils/locale'
-import {
-  getBmi,
-  getCurrentStreak,
-  getMonthVariation,
-} from '../utils/stats'
+import CardTitle from '../components/dashboard/CardTitle'
+import FirstTrendCard from '../components/dashboard/FirstTrendCard'
+import GoalProgressCard from '../components/dashboard/GoalProgressCard'
+import MainWeightCard from '../components/dashboard/MainWeightCard'
+import { formatDateCompact, formatDateLong } from '../utils/locale'
 import { computeWeightPlan, resolvePlanAnchor } from '../utils/weightPlan'
-import { formatPace, formatWeight, formatWeightWithUnit } from '../utils/format'
+import { formatPace } from '../utils/format'
 
-function DashboardScreen({ entries, settings, movingAverage, onAdd, onEditPlan, reviewData = null }) {
-  const latest = entries[0]
-  const previous = entries[1]
-  const delta = latest && previous ? latest.weight - previous.weight : null
-  const challengeEntries = useMemo(
-    () => getChallengeEntries(entries, settings.challengeStartDate),
-    [entries, settings.challengeStartDate],
+function ScaleIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3.5" y="3.5" width="17" height="17" rx="4.5" />
+      <path d="M8 9.5a5 5 0 0 1 8 0" />
+      <path d="M12 9.5l1.5-2" />
+    </svg>
   )
-  const challengeStart = resolveChallengeStart(settings, entries)
-  const startWeight = challengeStart?.startWeight ?? latest?.weight ?? settings.targetWeight
-  const monthVariation = getMonthVariation(entries)
-  const streak = getCurrentStreak(entries)
-  const bmi = latest ? getBmi(latest.weight, settings.height, settings.unit) : null
-  const animatedWeight = useAnimatedNumber(latest?.weight ?? 0, 800)
+}
 
+/**
+ * Accueil : 1) dernière pesée + tendance + écart depuis le départ ; 2) prochaine pesée ;
+ * 3) progression vers l'objectif ; 4) graphique (tendance + pesées) ; 5) bilan de la semaine.
+ * Une seule pesée dans le défi : carte « Ta tendance apparaîtra après ta 2ᵉ pesée » au lieu du graphique
+ * et de la progression (le jour de la pesée reste dans « Prochaine pesée »).
+ */
+function DashboardScreen({ entries, settings, stats, onAdd, onGoToPlan, reviewData = null }) {
   const weightPlan = useMemo(() => {
     if (!settings.weeklyPace) return null
     const anchor = resolvePlanAnchor(settings, entries)
@@ -42,24 +40,8 @@ function DashboardScreen({ entries, settings, movingAverage, onAdd, onEditPlan, 
     })
   }, [settings, entries])
 
-  const entriesAsc = useMemo(() => [...challengeEntries].reverse(), [challengeEntries])
-
-  const deltaLabel =
-    entries.length === 0
-      ? 'Ajoutez votre première pesée'
-      : delta === null
-        ? '—'
-        : `${delta > 0 ? '▲' : '▼'} ${formatWeightWithUnit(Math.abs(delta), settings.unit)}`
-
-  const monthVarLabel =
-    monthVariation === null
-      ? '—'
-      : `${monthVariation > 0 ? '+' : ''}${formatWeightWithUnit(monthVariation, settings.unit)}`
-
-  const displayWeight = latest ? formatWeight(animatedWeight) : '—'
-
-  const deltaTone = delta === null ? 'badge-tone-neutral' : delta <= 0 ? 'badge-tone-good' : 'badge-tone-bad'
-  const monthTone = monthVariation === null ? 'text-text-tertiary' : monthVariation <= 0 ? 'text-good-text' : 'text-danger-text'
+  const hasEntries = Boolean(stats.current)
+  const hasTrend = stats.hasTrend
 
   return (
     <section className="space-y-3">
@@ -68,74 +50,36 @@ function DashboardScreen({ entries, settings, movingAverage, onAdd, onEditPlan, 
         <p className="screen-subtitle first-letter:uppercase">{formatDateLong()}</p>
       </header>
 
-      <GlassCard className="animate-scale-in animate-stagger-1 p-5">
-        <p className="text-[13px] font-semibold text-text-secondary">Poids du jour</p>
-        <p className="hero-weight mt-1.5 text-text-primary" style={{ fontSize: 56 }}>
-          {displayWeight}
-          {latest ? <span className="ml-1.5 text-[18px] font-medium tracking-normal text-text-secondary">{settings.unit}</span> : null}
-        </p>
-        {entries.length > 0 ? (
-          <div className="mt-3">
-            <span className={`badge-tone ${deltaTone}`}>{deltaLabel}</span>
-          </div>
-        ) : null}
-      </GlassCard>
-
-      <NextWeighInCard entries={entries} settings={settings} onAdd={onAdd} className="animate-fade-up animate-stagger-1" />
-
-      {/* Bilan hebdo */}
-      {latest && reviewData ? <WeeklyReviewCard entries={entries} settings={settings} {...reviewData} /> : null}
-
-      {latest ? (
-        <div className="animate-fade-up animate-stagger-2 grid grid-cols-3 gap-2">
-          <GlassCard size="sm" className="px-3 py-3">
-            <span className="block text-[17px] font-semibold tabular-nums text-text-primary">
-              {bmi ? bmi.toFixed(1).replace('.', ',') : '—'}
-            </span>
-            <span className="text-[12px] font-medium text-text-secondary">IMC</span>
-          </GlassCard>
-          <GlassCard size="sm" className="px-3 py-3">
-            <span className={`block text-[17px] font-semibold tabular-nums ${monthTone}`}>{monthVarLabel}</span>
-            <span className="text-[12px] font-medium text-text-secondary">Ce mois</span>
-          </GlassCard>
-          <GlassCard size="sm" className="px-3 py-3">
-            <span className="block text-[17px] font-semibold tabular-nums text-streak">
-              {streak}{streak > 3 ? ' 🔥' : ''}
-            </span>
-            <span className="text-[12px] font-medium text-text-secondary">Série</span>
-          </GlassCard>
-        </div>
-      ) : null}
-
-      {!latest ? (
-        <GlassCard className="animate-fade-up animate-stagger-2 flex flex-col items-center px-5 py-10 text-center">
-          <div className="glass-sm mb-5 flex h-16 w-16 items-center justify-center text-3xl" aria-hidden="true">
-            ⚖️
+      {hasEntries ? (
+        <MainWeightCard stats={stats} unit={settings.unit} className="animate-scale-in animate-stagger-1" />
+      ) : (
+        <GlassCard className="animate-fade-up animate-stagger-1 flex flex-col items-center px-5 py-10 text-center">
+          <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-accent/18 text-accent-text">
+            <ScaleIcon />
           </div>
           <p className="text-[17px] font-semibold text-text-primary">Commencez votre suivi</p>
           <p className="mt-2 max-w-[260px] text-[14px] leading-relaxed text-text-secondary">
-            Enregistrez votre première pesée pour voir votre progression et vos statistiques.
+            Enregistrez votre première pesée pour voir votre tendance et votre progression.
           </p>
         </GlassCard>
-      ) : (
-        <>
-          <ProgressRing
-            startWeight={startWeight}
-            startDate={challengeStart?.startDate}
-            currentWeight={latest.weight}
-            targetWeight={settings.targetWeight}
-            unit={settings.unit}
-            entriesCount={settings.challengeStartDate ? challengeEntries.length + 1 : entries.length}
-          />
+      )}
 
-          <GlassCard className="animate-fade-up animate-stagger-3 p-5">
+      <NextWeighInCard entries={entries} settings={settings} onAdd={onAdd} className="animate-fade-up animate-stagger-1" />
+
+      {hasEntries && !hasTrend ? (
+        <FirstTrendCard stats={stats} settings={settings} className="animate-fade-up animate-stagger-2" />
+      ) : null}
+
+      {hasTrend ? (
+        <>
+          <GoalProgressCard stats={stats} unit={settings.unit} className="animate-fade-up animate-stagger-2" />
+
+          <GlassCard as="section" aria-labelledby="chart-title" className="animate-fade-up animate-stagger-3 p-5">
             <div className="mb-3 flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <h2 className="text-[17px] font-bold tracking-[-0.01em] text-text-primary">Évolution</h2>
-                {settings.challengeStartDate ? (
-                  <p className="mt-0.5 text-[12px] text-text-secondary">
-                    Depuis le {formatDateShort(settings.challengeStartDate)}
-                  </p>
+                <CardTitle id="chart-title">Évolution</CardTitle>
+                {stats.start ? (
+                  <p className="mt-0.5 text-[12px] text-text-secondary">Défi depuis le {formatDateCompact(stats.start.date)}</p>
                 ) : null}
               </div>
               {weightPlan ? (
@@ -143,9 +87,10 @@ function DashboardScreen({ entries, settings, movingAverage, onAdd, onEditPlan, 
                   Plan {formatPace(weightPlan.weeklyPace, settings.unit)}
                 </p>
               ) : (
+                // Le plan se définit dans Progrès (lieu unique) : ce bouton y mène.
                 <button
                   type="button"
-                  onClick={onEditPlan}
+                  onClick={onGoToPlan}
                   className="press-button -my-2 min-h-11 px-2 text-[15px] font-semibold text-accent-text"
                 >
                   Définir un plan
@@ -153,15 +98,16 @@ function DashboardScreen({ entries, settings, movingAverage, onAdd, onEditPlan, 
               )}
             </div>
             <WeightChart
-              data={entriesAsc}
-              movingAverage={movingAverage}
-              targetWeight={settings.targetWeight}
+              trend={stats.trend.series}
+              targetWeight={stats.goal?.target ?? null}
               unit={settings.unit}
               plan={weightPlan}
             />
           </GlassCard>
+
+          {reviewData ? <WeeklyReviewCard entries={entries} settings={settings} {...reviewData} /> : null}
         </>
-      )}
+      ) : null}
     </section>
   )
 }

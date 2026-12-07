@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react'
 import { format, parseISO } from 'date-fns'
 import GlassCard from '../ui/GlassCard'
+import CardTitle from '../dashboard/CardTitle'
 import BadgeIcon from '../badges/BadgeIcon'
 import { formatDelta, formatPace, formatWeightWithUnit } from '../../utils/format'
 import { formatCmDelta } from '../../utils/measurements'
 import { fr } from '../../utils/locale'
 import { defaultReviewWeek, shiftWeek, weekBounds, weeklyReview } from '../../utils/weeklyReview'
+import { isGoodChange } from '../../utils/challengeStats'
 
 const MAX_WEEKS_BACK = 11 // 12 semaines navigables, semaine courante incluse
 const DISMISS_PREFIX = 'wt_review_dismissed:'
@@ -72,20 +74,16 @@ function WeeklyReviewCard({ entries, settings, photosByDate, measurements, badge
 
   const unit = settings.unit
   const title = showingRecap
-    ? 'Bilan de la semaine dernière'
+    ? 'Bilan de la semaine'
     : weekStart === currentWeek
       ? 'Cette semaine'
       : weekStart === shiftWeek(currentWeek, -1)
         ? 'Semaine dernière'
         : `Semaine du ${shortDay(weekStart)}`
 
-  const goodDirection = (delta) => (review.goalIsLoss ? delta < 0 : delta > 0)
-  const deltaTone =
-    review.deltaAvg == null || review.deltaAvg === 0
-      ? 'text-text-secondary'
-      : goodDirection(review.deltaAvg)
-        ? 'text-good-text'
-        : 'text-danger-text'
+  const goodDirection = (delta) => isGoodChange(delta, review.direction) === true
+  const deltaGood = isGoodChange(review.deltaAvg, review.direction)
+  const deltaTone = deltaGood === true ? 'text-good-text' : deltaGood === false ? 'text-danger-text' : 'text-text-secondary'
 
   const dismissRecap = () => {
     writeDismissed(userId, defaultWeek)
@@ -97,9 +95,7 @@ function WeeklyReviewCard({ entries, settings, photosByDate, measurements, badge
     <GlassCard as="section" aria-labelledby="weekly-review-title" className="animate-fade-up animate-stagger-2 p-5">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <h2 id="weekly-review-title" className="text-[15px] font-semibold text-text-primary">
-            {title}
-          </h2>
+          <CardTitle id="weekly-review-title">{title}</CardTitle>
           <p className="mt-0.5 text-[12px] text-text-secondary">{rangeLabel(review.start, review.end)}</p>
         </div>
         <div className="-mr-1 -mt-1 flex shrink-0 items-center gap-1">
@@ -137,9 +133,11 @@ function WeeklyReviewCard({ entries, settings, photosByDate, measurements, badge
             ) : null}
           </Row>
           <Row label="Pesées">
-            {review.daysLogged}/7
-            {review.bestStreak > 1 ? (
-              <span className="block text-[12px] font-medium text-streak">Série de {review.bestStreak} jours</span>
+            {review.adherence.expected > 0
+              ? `${review.adherence.done}/${review.adherence.expected} prévue${review.adherence.expected > 1 ? 's' : ''}`
+              : review.daysLogged}
+            {review.streak > 1 ? (
+              <span className="block text-[12px] font-medium text-streak">Série de {review.streak} pesées</span>
             ) : null}
           </Row>
           {review.planPace != null && review.pace != null ? (
@@ -152,7 +150,7 @@ function WeeklyReviewCard({ entries, settings, photosByDate, measurements, badge
           ) : null}
           {review.measurementDelta ? (
             <Row label="Mensurations">
-              <span className={review.measurementDelta.total < 0 ? 'text-good-text' : 'text-text-primary'}>
+              <span className={goodDirection(review.measurementDelta.total) ? 'text-good-text' : 'text-text-primary'}>
                 {formatCmDelta(review.measurementDelta.total)}
               </span>
             </Row>

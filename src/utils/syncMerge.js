@@ -4,8 +4,12 @@ import { normalizeWeighInSchedule } from './weighInSchedule'
 export const TOMBSTONE_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000
 
 export const defaultSettings = {
+  // Valeurs de repli conservées pour compatibilité : sans `profileSetAt` (ni signe d'un profil déjà
+  // personnalisé, cf. isProfileSet), elles ne sont pas utilisées pour l'IMC ni l'objectif.
   targetWeight: 70,
   height: 178,
+  // Horodatage de la première saisie de la taille / du poids cible par l'utilisateur.
+  profileSetAt: null,
   unit: 'kg',
   reminderEnabled: false,
   reminderTime: '08:00',
@@ -208,4 +212,36 @@ export function mergeForLoad(local, cloud, { hasUnsynced = false, now = Date.now
   const settings = mergeSettings(local.settings, cloud?.settings ?? null, now)
   const entries = mergeEntries(cloud?.entries ?? [], local.entries, settings.deletedEntries, settings.restoredEntries)
   return { entries, settings }
+}
+
+/**
+ * Une pesée par jour : remplace la pesée existante à cette date (id conservé, poids mis à jour,
+ * note remplacée si fournie, createdAt = now pour gagner la fusion), sinon ajoute `entry`.
+ * Doublons legacy à cette date : la plus récente est gardée, les autres sont retirées.
+ */
+export function upsertEntryByDate(entries, entry, now = Date.now()) {
+  const sameDay = entries.filter((item) => item.date === entry.date)
+  if (!sameDay.length) return sortByDateDesc([...entries, entry])
+  const kept = sameDay.reduce((best, item) => ((item.createdAt ?? 0) > (best.createdAt ?? 0) ? item : best))
+  const note = entry.note?.trim() ? entry.note.trim() : (kept.note ?? '')
+  const updated = { ...kept, weight: Number(entry.weight), note, createdAt: now }
+  return sortByDateDesc([...entries.filter((item) => item.date !== entry.date), updated])
+}
+
+/**
+ * Modifie une pesée (poids, note, date) ; createdAt = now. Si la nouvelle date a déjà une pesée,
+ * celle-ci est retirée (une pesée par jour). Id inconnu : liste inchangée.
+ */
+export function editEntryById(entries, id, patch, now = Date.now()) {
+  const target = entries.find((item) => item.id === id)
+  if (!target) return entries
+  const updated = {
+    ...target,
+    ...(patch.date ? { date: patch.date } : {}),
+    ...(patch.weight != null ? { weight: Number(patch.weight) } : {}),
+    ...(patch.note != null ? { note: String(patch.note).trim() } : {}),
+    createdAt: now,
+  }
+  const rest = entries.filter((item) => item.id !== id && item.date !== updated.date)
+  return sortByDateDesc([...rest, updated])
 }

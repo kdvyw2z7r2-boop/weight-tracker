@@ -4,6 +4,7 @@ import { useToast } from '../hooks/useToast'
 import ConfirmSheet from './ConfirmSheet'
 import GlassButton from './ui/GlassButton'
 import GlassCard from './ui/GlassCard'
+import SettingsSection from './settings/SettingsSection'
 
 function AccountCard({ userId }) {
   const { show } = useToast()
@@ -34,8 +35,7 @@ function AccountCard({ userId }) {
   }
 
   return (
-    <div className="animate-fade-up">
-      <p className="section-label mb-2 px-1">Mon compte</p>
+    <SettingsSection title="Compte" stagger={5}>
       <GlassCard className="space-y-4 p-4">
         <div>
           <p className="text-[15px] font-semibold text-text-primary">Code de ton compte</p>
@@ -63,9 +63,9 @@ function AccountCard({ userId }) {
             autoCorrect="off"
             spellCheck={false}
             placeholder="user_…"
-            className="glass-field mt-3 h-12 w-full px-3 font-mono text-[14px] text-text-primary"
+            className="glass-field mt-3 h-12 w-full px-3 font-mono text-base text-text-primary placeholder:text-text-tertiary"
           />
-          <GlassButton type="submit" className="mt-3 w-full" disabled={!draft.trim()}>
+          <GlassButton type="submit" variant="secondary" className="mt-3 w-full" disabled={!draft.trim()}>
             Récupérer ce compte
           </GlassButton>
         </form>
@@ -80,7 +80,7 @@ function AccountCard({ userId }) {
         }}
         onCancel={() => setPending(null)}
       />
-    </div>
+    </SettingsSection>
   )
 }
 

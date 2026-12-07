@@ -15,6 +15,7 @@ import useScrollDirection from './hooks/useScrollDirection'
 import useBadgeCelebration from './hooks/useBadgeCelebration'
 import { useBlockingDialogOpen } from './hooks/dialogStack'
 import useSync from './hooks/useSync'
+import useChallengeStats from './hooks/useChallengeStats'
 import { useToast } from './hooks/useToast'
 import useUserId from './hooks/useUserId'
 import { fetchPhotoBlob, PhotoUnavailableError } from './utils/fetchImage'
@@ -79,7 +80,6 @@ function App() {
   const [tab, setTab] = useState('dashboard')
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isPlanModalOpen, setIsPlanModalOpen] = useState(false)
-  const [planModalDismissed, setPlanModalDismissed] = useState(false)
   const [photoViewerItem, setPhotoViewerItem] = useState(null)
   const [timelapseOpen, setTimelapseOpen] = useState(false)
   const [photoFlow, setPhotoFlow] = useState(null)
@@ -91,18 +91,16 @@ function App() {
 
   const { settings, updateSettings } = sync
   const latest = sync.entries[0]
-  const canConfigurePlan = Boolean(latest && settings.targetWeight && latest.weight > settings.targetWeight)
-  const shouldAutoOpenPlan =
-    canConfigurePlan &&
-    !settings.planSetupComplete &&
-    settings.weeklyPace == null &&
-    !planModalDismissed &&
-    (tab === 'progress' || tab === 'dashboard')
+  // Stats du défi (source unique), transmises aux écrans.
+  const stats = useChallengeStats(sync)
 
+  // Plan : un seul lieu d'édition, la carte Plan de Progrès (qui ouvre le planificateur).
+  // Accueil et Réglages y renvoient (changement d'onglet + défilement jusqu'à la carte).
   const openPlanModal = useCallback(() => setIsPlanModalOpen(true), [])
+  const [focusPlan, setFocusPlan] = useState(false)
+  const clearPlanFocus = useCallback(() => setFocusPlan(false), [])
   const closePlanModal = () => {
     setIsPlanModalOpen(false)
-    setPlanModalDismissed(true)
     if (!settings.planSetupComplete && settings.weeklyPace == null) {
       updateSettings({ planSetupComplete: true })
     }
@@ -158,6 +156,11 @@ function App() {
     setTab(nextTab)
     setPhotoFocusDate(null)
   }, [])
+
+  const goToPlan = useCallback(() => {
+    changeTab('progress')
+    setFocusPlan(true)
+  }, [changeTab])
 
   const { hasPhotoForDate, deleteDailyPhoto, isSupabaseConfigured } = sync
 
@@ -279,8 +282,9 @@ function App() {
         return (
           <LogScreen
             {...sync}
+            stats={stats}
             unit={settings.unit}
-            onAdd={() => openAddModal()}
+            onAdd={openAddModal}
             onPhotoPress={handlePhotoPress}
             hasPhotoForDate={sync.hasPhotoForDate}
           />
@@ -290,6 +294,7 @@ function App() {
           <PhotosScreen
             entries={sync.entries}
             settings={settings}
+            stats={stats}
             photosByDate={sync.photosByDate}
             isSupabaseConfigured={sync.isSupabaseConfigured}
             focusDate={photoFocusDate}
@@ -311,11 +316,17 @@ function App() {
           <ProgressScreen
             entries={sync.entries}
             settings={settings}
+            stats={stats}
             onEditPlan={openPlanModal}
+            focusPlan={focusPlan}
+            onPlanFocused={clearPlanFocus}
+            onOpenSettings={() => changeTab('settings')}
             measurements={sync.measurements}
             onSaveMeasurement={sync.saveMeasurement}
             onDeleteMeasurements={sync.deleteMeasurements}
             badges={badges}
+            photos={photos}
+            refreshPhotoUrls={refreshUrls}
           />
         )
       case 'settings':
@@ -323,8 +334,9 @@ function App() {
           <SettingsScreen
             entriesApi={sync}
             settings={settings}
+            stats={stats}
             updateSettings={updateSettings}
-            onEditPlan={openPlanModal}
+            onGoToPlan={goToPlan}
             push={push}
           />
         )
@@ -333,9 +345,9 @@ function App() {
           <DashboardScreen
             entries={sync.entries}
             settings={settings}
-            movingAverage={sync.getMovingAverage(7)}
+            stats={stats}
             onAdd={() => openAddModal()}
-            onEditPlan={openPlanModal}
+            onGoToPlan={goToPlan}
             reviewData={{ photosByDate: sync.photosByDate, measurements: sync.measurements, badges, userId }}
           />
         )
@@ -347,6 +359,9 @@ function App() {
     settings,
     updateSettings,
     openPlanModal,
+    goToPlan,
+    focusPlan,
+    clearPlanFocus,
     openAddModal,
     handlePhotoPress,
     photoFocusDate,
@@ -362,9 +377,14 @@ function App() {
     refreshPhotoUrls,
     badges,
     userId,
+    stats,
+    changeTab,
+    photos,
+    refreshUrls,
   ])
 
-  if (sync.isLoading || !sync.hasLoaded) {
+  // Données locales affichées tout de suite ; écran de chargement seulement sans données locales (≤ 1,5 s).
+  if (!sync.hasLoaded) {
     return <LoadingScreen error={sync.error} onRetry={sync.reload} />
   }
 
@@ -403,10 +423,12 @@ function App() {
         onClose={closeAddModal}
         onSave={sync.addEntry}
         initial={addModalDate ? { date: addModalDate } : null}
+        lastWeight={latest?.weight ?? null}
         getPhotoForDate={sync.getPhotoForDate}
         getGhostUrl={ghostUrlForDate}
         isSaving={sync.isSaving}
         isSupabaseConfigured={sync.isSupabaseConfigured}
+        entries={sync.entries}
       />
       <AddPhotoFlow
         key={photoFlow ? `flow-${photoFlow.date}-${photoFlow.recropUrl ? 'recrop' : 'pick'}` : 'flow-closed'}
@@ -432,13 +454,13 @@ function App() {
       />
       <CelebrationSheet
         badges={
-          blockingDialogOpen || isModalOpen || photoFlow || isPlanModalOpen || shouldAutoOpenPlan ? [] : toCelebrate
+          blockingDialogOpen || isModalOpen || photoFlow || isPlanModalOpen ? [] : toCelebrate
         }
         onDismiss={dismissCelebration}
       />
       <WeightPlanModal
-        key={`plan-${settings.weeklyPace ?? 'new'}-${isPlanModalOpen || shouldAutoOpenPlan}`}
-        isOpen={isPlanModalOpen || shouldAutoOpenPlan}
+        key={`plan-${settings.weeklyPace ?? 'new'}-${isPlanModalOpen}`}
+        isOpen={isPlanModalOpen}
         onClose={closePlanModal}
         onSave={updateSettings}
         onRemove={() =>

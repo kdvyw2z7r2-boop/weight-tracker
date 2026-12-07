@@ -12,6 +12,8 @@ import {
   pruneTombstones,
   settingsForImport,
   updateSyncMarkers,
+  upsertEntryByDate,
+  editEntryById,
 } from './syncMerge'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -416,5 +418,48 @@ describe('weighInSchedule (rythme de pesée)', () => {
     expect(mergeSettings({}, { weighInSchedule: schedule }, 0).weighInSchedule).toEqual(schedule)
     const saved = mergeForSave({ entries: [], settings: { weighInSchedule: schedule } }, { entries: [], settings: {} }, 0)
     expect(saved.settings.weighInSchedule).toEqual(schedule)
+  })
+})
+
+describe('une pesée par jour', () => {
+  const list = [
+    { id: 'a', date: '2026-12-07', weight: 80, note: 'matin', createdAt: 10 },
+    { id: 'b', date: '2026-12-05', weight: 81, note: '', createdAt: 5 },
+  ]
+
+  it('upsertEntryByDate remplace la pesée du même jour (id conservé, createdAt mis à jour)', () => {
+    const next = upsertEntryByDate(list, { id: 'new', date: '2026-12-07', weight: 79.6, note: '' }, 99)
+    expect(next).toHaveLength(2)
+    expect(next[0]).toEqual({ id: 'a', date: '2026-12-07', weight: 79.6, note: 'matin', createdAt: 99 })
+  })
+
+  it('upsertEntryByDate remplace la note quand elle est fournie', () => {
+    const next = upsertEntryByDate(list, { id: 'new', date: '2026-12-07', weight: 79.6, note: ' soir ' }, 99)
+    expect(next[0].note).toBe('soir')
+  })
+
+  it('upsertEntryByDate ajoute un nouveau jour, tri date DESC', () => {
+    const next = upsertEntryByDate(list, { id: 'c', date: '2026-12-06', weight: 80.5, note: '', createdAt: 50 }, 99)
+    expect(next.map((e) => e.id)).toEqual(['a', 'c', 'b'])
+    expect(next[1].createdAt).toBe(50)
+  })
+
+  it('upsertEntryByDate résorbe les doublons legacy (garde le plus récent)', () => {
+    const dupes = [...list, { id: 'a2', date: '2026-12-07', weight: 80.2, note: '', createdAt: 20 }]
+    const next = upsertEntryByDate(dupes, { id: 'n', date: '2026-12-07', weight: 79 }, 99)
+    expect(next.filter((e) => e.date === '2026-12-07')).toEqual([{ id: 'a2', date: '2026-12-07', weight: 79, note: '', createdAt: 99 }])
+  })
+
+  it('le remplacement gagne la fusion avec l’ancienne version du cloud', () => {
+    const next = upsertEntryByDate(list, { id: 'n', date: '2026-12-07', weight: 79 }, 99)
+    expect(mergeEntries(list, next)[0].weight).toBe(79)
+  })
+
+  it('editEntryById modifie poids / note / date, et absorbe la pesée de la date cible', () => {
+    const next = editEntryById(list, 'b', { weight: '80.8', note: 'ok' }, 77)
+    expect(next[1]).toEqual({ id: 'b', date: '2026-12-05', weight: 80.8, note: 'ok', createdAt: 77 })
+    const moved = editEntryById(list, 'b', { date: '2026-12-07' }, 77)
+    expect(moved).toEqual([{ id: 'b', date: '2026-12-07', weight: 81, note: '', createdAt: 77 }])
+    expect(editEntryById(list, 'zz', { weight: 1 }, 77)).toBe(list)
   })
 })

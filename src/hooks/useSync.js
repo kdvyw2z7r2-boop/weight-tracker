@@ -14,11 +14,14 @@ import {
   pruneMarkers,
   sameTombstones,
   settingsForImport,
+  editEntryById,
   sortByDateDesc,
   updateSyncMarkers,
+  upsertEntryByDate,
 } from '../utils/syncMerge'
 import { createSaveQueue } from '../utils/saveQueue'
 import { createSingleFlight } from '../utils/singleFlight'
+import { createLoadGate } from '../utils/loadGate'
 
 const API_ENDPOINT = '/api/sync'
 const LEGACY_ENTRIES_KEY = 'wt_entries'
@@ -28,10 +31,10 @@ const USER_SETTINGS_PREFIX = 'wt_settings:'
 const USER_PHOTOS_PREFIX = 'wt_photos:'
 const USER_UNSYNCED_PREFIX = 'wt_unsynced:'
 const BACKGROUND_REFRESH_MIN_MS = 30 * 1000
+// Sans données locales : écran de chargement au plus ce délai, puis l'app (le cloud complète ensuite).
+const EMPTY_LOCAL_MAX_WAIT_MS = 1500
 
 export { defaultSettings }
-
-const round = (value) => Math.round(value * 100) / 100
 
 const photoUnavailableMessage = 'Photos indisponibles hors connexion au cloud.'
 
@@ -373,8 +376,28 @@ function createEntry(entry) {
 }
 
 function useSync(userId) {
-  const [entries, setEntries] = useState([])
-  const [settings, setSettings] = useState(defaultSettings)
+  const [entries, setEntriesState] = useState([])
+  const [settings, setSettingsState] = useState(defaultSettings)
+  // Source de vérité synchrone (entrées / réglages) : une sauvegarde mise en attente repart de l'état
+  // le plus récent, même avant le rendu (ex. juste après la fusion du premier chargement cloud).
+  const entriesRef = useRef(entries)
+  const settingsRef = useRef(settings)
+  const setEntries = useCallback((next) => {
+    entriesRef.current = next
+    setEntriesState(next)
+  }, [])
+  const setSettings = useCallback((next) => {
+    settingsRef.current = next
+    setSettingsState(next)
+  }, [])
+  // Premier chargement cloud en cours : les sauvegardes attendent sa fin (puis s'appliquent sur l'état
+  // fusionné). Sinon un local périmé, ou les réglages par défaut d'un appareil neuf affichés après le
+  // délai de 1,5 s, écraseraient des réglages cloud plus récents. Cloud en échec : la porte s'ouvre (hors ligne).
+  const [loadGate] = useState(() => {
+    const gate = createLoadGate()
+    if (userId) gate.close()
+    return gate
+  })
   const [photosByDate, setPhotosByDate] = useState({})
   // Source de vérité synchrone des photos : mise à jour en même temps que l'état (pas d'effet),
   // pour que deux opérations enchaînées (envoi puis persist) ne repartent pas d'une table périmée.
@@ -433,7 +456,7 @@ function useSync(userId) {
         storeLocalSettings(userId, nextSettings)
       }
     },
-    [userId],
+    [userId, setEntries, setSettings],
   )
 
   const loadData = useCallback(
@@ -448,18 +471,41 @@ function useSync(userId) {
       const seqAtStart = persistSeqRef.current
       const isStale = () => persistSeqRef.current !== seqAtStart
 
-      if (!background) {
-        setIsLoading(true)
-        setHasLoaded(false)
-        setError('')
-      }
-
       const now = Date.now()
       const localEntries = readLocalEntries(userId)
       const localSettings = mergeSettings(readLocalSettings(userId), null, now)
       const localPhotos = readLocalPhotos(userId)
       // Données à afficher si le cloud échoue : le local, ou la fusion si elle a déjà eu lieu.
       let fallback = { entries: localEntries, settings: localSettings, photos: localPhotos }
+      const showLocal = () => {
+        setEntries(localEntries)
+        setSettings(localSettings)
+        photosRef.current = localPhotos
+        setPhotosByDate(localPhotos)
+        setHasLoaded(true)
+      }
+      let emptyLocalTimer = null
+
+      if (!background) {
+        loadGate.close()
+        // isLoading reste vrai jusqu'au cloud (rappels / badges attendent des données fiables),
+        // mais l'app affiche tout de suite les données locales : jamais bloquée hors ligne.
+        setIsLoading(true)
+        setError('')
+        const hasLocal =
+          localEntries.length > 0 ||
+          JSON.stringify(localSettings) !== JSON.stringify(defaultSettings) ||
+          Object.keys(localPhotos).length > 0
+        if (hasLocal) {
+          showLocal()
+        } else {
+          setHasLoaded(false)
+          // Affiche l'app (valeurs par défaut) sans attendre ; les sauvegardes, elles, attendent le cloud.
+          emptyLocalTimer = window.setTimeout(() => {
+            if (!isStale()) showLocal()
+          }, EMPTY_LOCAL_MAX_WAIT_MS)
+        }
+      }
 
       try {
         const cloud = db ? await fetchSupabaseData(db, userId) : await fetchCloudData(userId)
@@ -533,13 +579,15 @@ function useSync(userId) {
         console.error('Cloud sync failed:', loadError)
       } finally {
         loadingRef.current = false
+        if (emptyLocalTimer) window.clearTimeout(emptyLocalTimer)
         if (!background) {
           setIsLoading(false)
           setHasLoaded(true)
+          loadGate.open()
         }
       }
     },
-    [userId, db, saveMerged, beginSave, endSave],
+    [userId, db, saveMerged, beginSave, endSave, loadGate, setEntries, setSettings],
   )
 
   useEffect(() => {
@@ -586,11 +634,11 @@ function useSync(userId) {
       const now = Date.now()
       const sortedEntries = normalizeEntries(nextEntries)
       const baseSettings = normalizeSettings(nextSettings)
-      const entryMarkers = updateSyncMarkers(baseSettings, entries, sortedEntries, now, { restoreAdded })
+      const entryMarkers = updateSyncMarkers(baseSettings, entriesRef.current, sortedEntries, now, { restoreAdded })
       // Mensurations : mêmes marqueurs (ids UUID uniques), diff des relevés retirés / ré-ajoutés.
       const markers = updateSyncMarkers(
         entryMarkers,
-        Object.values(normalizeSettings(settings).measurements),
+        Object.values(normalizeSettings(settingsRef.current).measurements),
         Object.values(baseSettings.measurements),
         now,
         { restoreAdded },
@@ -625,7 +673,7 @@ function useSync(userId) {
         endSave()
       }
     },
-    [userId, db, entries, settings, saveMerged, applyMerged, beginSave, endSave, commitPhotos],
+    [userId, db, saveMerged, applyMerged, beginSave, endSave, commitPhotos, setEntries, setSettings],
   )
 
   const uploadDailyPhoto = useCallback(
@@ -690,6 +738,7 @@ function useSync(userId) {
   const addEntry = useCallback(
     async (entry, photoBlobArg = null) => {
       const photoBlob = photoBlobArg ?? entry.photoBlob ?? null
+      await loadGate.wait()
 
       let nextPhotos
       if (photoBlob) {
@@ -698,38 +747,39 @@ function useSync(userId) {
         nextPhotos = uploaded ? { ...photosRef.current, [entry.date]: uploaded } : undefined
       }
 
-      await persist([...entries, createEntry(entry)], settings, nextPhotos)
+      // Une pesée par jour : une nouvelle pesée à une date déjà pesée remplace l'existante.
+      await persist(upsertEntryByDate(entriesRef.current, createEntry(entry)), settingsRef.current, nextPhotos)
     },
-    [entries, settings, persist, uploadDailyPhoto],
+    [persist, uploadDailyPhoto, loadGate],
   )
 
-  const updateEntry = useCallback(
+  /** Modifie une pesée ({ weight, note, date }) ; une autre pesée à la date cible est remplacée. */
+  const editEntry = useCallback(
     async (id, data) => {
-      const next = entries.map((entry) =>
-        entry.id === id ? { ...entry, ...data, weight: Number(data.weight ?? entry.weight) } : entry,
-      )
-      await persist(next, settings)
+      await loadGate.wait()
+      await persist(editEntryById(entriesRef.current, id, data ?? {}), settingsRef.current)
     },
-    [entries, settings, persist],
+    [persist, loadGate],
   )
 
   const deleteEntries = useCallback(
     async (ids) => {
+      await loadGate.wait()
       const toRemove = new Set(ids)
-      const next = entries.filter((entry) => !toRemove.has(entry.id))
-      await persist(next, settings)
+      const next = entriesRef.current.filter((entry) => !toRemove.has(entry.id))
+      await persist(next, settingsRef.current)
     },
-    [entries, settings, persist],
+    [persist, loadGate],
   )
 
   const deleteEntry = useCallback((id) => deleteEntries([id]), [deleteEntries])
 
   const updateSettings = useCallback(
     async (patch) => {
-      const next = { ...settings, ...patch }
-      await persist(entries, next)
+      await loadGate.wait()
+      await persist(entriesRef.current, { ...settingsRef.current, ...patch })
     },
-    [entries, settings, persist],
+    [persist, loadGate],
   )
 
   // --- Mensurations (settings.measurements) ---
@@ -745,26 +795,31 @@ function useSync(userId) {
         updatedAt: Date.now(),
       })
       if (!record) throw new Error('Relevé invalide')
-      await persist(entries, { ...settings, measurements: { ...settings.measurements, [record.id]: record } })
+      await loadGate.wait()
+      const current = settingsRef.current
+      await persist(entriesRef.current, { ...current, measurements: { ...current.measurements, [record.id]: record } })
       return record
     },
-    [entries, settings, persist],
+    [persist, loadGate],
   )
 
   const deleteMeasurements = useCallback(
     async (ids) => {
+      await loadGate.wait()
       const toRemove = new Set(ids)
+      const current = settingsRef.current
       const next = Object.fromEntries(
-        Object.entries(settings.measurements ?? {}).filter(([id]) => !toRemove.has(id)),
+        Object.entries(current.measurements ?? {}).filter(([id]) => !toRemove.has(id)),
       )
-      await persist(entries, { ...settings, measurements: next })
+      await persist(entriesRef.current, { ...current, measurements: next })
     },
-    [entries, settings, persist],
+    [persist, loadGate],
   )
 
   const deleteMeasurement = useCallback((id) => deleteMeasurements([id]), [deleteMeasurements])
 
   const clearAllData = useCallback(async () => {
+    await loadGate.wait()
     const currentPhotos = photosRef.current
     if (db && Object.keys(currentPhotos).length) {
       await deleteAllPhotosFromSupabase(db, userId, currentPhotos)
@@ -774,30 +829,22 @@ function useSync(userId) {
     // Réglages par défaut, mais on garde les marqueurs de synchro (sinon les suppressions seraient perdues).
     await persist(
       [],
-      { ...defaultSettings, deletedEntries: settings.deletedEntries, restoredEntries: settings.restoredEntries },
+      {
+        ...defaultSettings,
+        deletedEntries: settingsRef.current.deletedEntries,
+        restoredEntries: settingsRef.current.restoredEntries,
+      },
       {},
     )
     clearLegacyStorage()
     // La clé des réglages est conservée : elle porte les tombstones jusqu'à leur synchro.
     removeFromStorage(getLocalEntriesKey(userId))
     removeFromStorage(getLocalPhotosKey(userId))
-  }, [persist, userId, db, settings, commitPhotos])
+  }, [persist, userId, db, commitPhotos, loadGate])
 
   const clearEntries = useCallback(async () => {
     await clearAllData()
   }, [clearAllData])
-
-  const getMovingAverage = useCallback(
-    (windowSize = 7) => {
-      const asc = [...entries].reverse()
-      return asc.map((entry, i) => {
-        const window = asc.slice(Math.max(0, i - windowSize + 1), i + 1)
-        const avg = window.reduce((sum, item) => sum + item.weight, 0) / window.length
-        return { date: entry.date, avg: round(avg) }
-      })
-    },
-    [entries],
-  )
 
   const hasPhotoForDate = useCallback(
     (date) => Boolean(photosByDate[date]?.storagePath),
@@ -856,22 +903,26 @@ function useSync(userId) {
       if (!Array.isArray(parsed.entries)) {
         throw new Error('Invalid backup format')
       }
-      const nextSettings = parsed.settings ? settingsForImport(settings, parsed.settings) : settings
+      await loadGate.wait()
+      const current = settingsRef.current
+      const nextSettings = parsed.settings ? settingsForImport(current, parsed.settings) : current
       const nextPhotos = parsed.photosByDate ? normalizePhotosMap(parsed.photosByDate) : undefined
       // restoreAdded : les ids importés (pesées et mensurations) absents d'ici sont restaurés, même si leur tombstone n'est que dans le cloud.
       await persist(mergeEntries([], normalizeEntries(parsed.entries)), nextSettings, nextPhotos, { restoreAdded: true })
       return parsed
     },
-    [persist, settings],
+    [persist, loadGate],
   )
 
   const convertAllUnits = useCallback(
     async (nextUnit) => {
-      if (nextUnit === settings.unit) return
-      const next = entries.map((entry) => ({ ...entry, weight: convertWeightValue(entry.weight, nextUnit) }))
-      await persist(next, convertSettingsUnit(settings, nextUnit))
+      await loadGate.wait()
+      const current = settingsRef.current
+      if (nextUnit === current.unit) return
+      const next = entriesRef.current.map((entry) => ({ ...entry, weight: convertWeightValue(entry.weight, nextUnit) }))
+      await persist(next, convertSettingsUnit(current, nextUnit))
     },
-    [entries, settings, persist],
+    [persist, loadGate],
   )
 
   return useMemo(
@@ -891,13 +942,13 @@ function useSync(userId) {
       reload: loadData,
       refreshPhotoUrls,
       addEntry,
-      updateEntry,
+      editEntry,
+      updateEntry: editEntry,
       deleteEntry,
       deleteEntries,
       updateSettings,
       clearAllData,
       clearEntries,
-      getMovingAverage,
       uploadDailyPhoto,
       deleteDailyPhoto,
       hasPhotoForDate,
@@ -926,13 +977,12 @@ function useSync(userId) {
       loadData,
       refreshPhotoUrls,
       addEntry,
-      updateEntry,
+      editEntry,
       deleteEntry,
       deleteEntries,
       updateSettings,
       clearAllData,
       clearEntries,
-      getMovingAverage,
       uploadDailyPhoto,
       deleteDailyPhoto,
       hasPhotoForDate,

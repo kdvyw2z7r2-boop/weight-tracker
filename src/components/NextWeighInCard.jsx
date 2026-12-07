@@ -26,6 +26,15 @@ function useNow() {
   return now
 }
 
+function BellIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Z" />
+      <path d="M10 20.5a2 2 0 0 0 4 0" />
+    </svg>
+  )
+}
+
 /** Carte « Prochaine pesée » : échéance selon le rythme choisi, état de l'alerte, pesée en un toucher. */
 function NextWeighInCard({ entries, settings, onAdd, className = '' }) {
   const now = useNow()
@@ -53,10 +62,15 @@ function NextWeighInCard({ entries, settings, onAdd, className = '' }) {
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-[13px] font-semibold text-text-secondary">Prochaine pesée</p>
-        <p className={`truncate text-[17px] font-bold tracking-[-0.01em] ${style.title}`}>{title}</p>
-        <p className="truncate text-[13px] text-text-secondary">
-          {subtitle ?? describeSchedule(settings.weighInSchedule)}
-          {settings.reminderEnabled ? ' · alerte activée' : ''}
+        <p className={`text-[17px] font-bold leading-snug tracking-[-0.01em] ${style.title}`}>{title}</p>
+        <p className="flex flex-wrap items-center gap-x-1.5 text-[13px] leading-snug text-text-secondary">
+          <span>{subtitle ?? describeSchedule(settings.weighInSchedule)}</span>
+          {settings.reminderEnabled ? (
+            <span className="inline-flex items-center" title="Alerte activée">
+              <BellIcon />
+              <span className="sr-only">Alerte activée</span>
+            </span>
+          ) : null}
         </p>
       </div>
       {tone !== 'done' ? (

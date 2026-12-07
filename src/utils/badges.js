@@ -1,4 +1,5 @@
 import { resolveChallengeStart } from './challenge'
+import { isProfileSet, resolveGoalDirection, scheduledDays } from './challengeStats'
 import { listMeasurements, measurementProgress, normalizeMeasurement } from './measurements'
 
 const LOSS_TIERS = [
@@ -25,27 +26,6 @@ export const BADGES = [
 ]
 
 const round1 = (value) => Math.round(value * 10) / 10
-const dayNumber = (iso) => {
-  const [y, m, d] = iso.split('-').map(Number)
-  return Date.UTC(y, m - 1, d) / 86400000
-}
-
-/** Plus longue série de jours consécutifs + date à laquelle chaque palier (7, 30) a été atteint la 1re fois. */
-export function longestStreak(dates, tiers = STREAK_TIERS) {
-  const days = [...new Set(dates)].sort()
-  let length = 0
-  let run = 0
-  let previous = null
-  const reachedAt = {}
-  for (const date of days) {
-    const current = dayNumber(date)
-    run = previous != null && current - previous === 1 ? run + 1 : 1
-    previous = current
-    length = Math.max(length, run)
-    for (const tier of tiers) if (run === tier && !reachedAt[tier]) reachedAt[tier] = date
-  }
-  return { length, reachedAt }
-}
 
 function toMeasurementList(measurements) {
   if (Array.isArray(measurements)) {
@@ -67,22 +47,30 @@ function photoDates(photos) {
  * Badges calculés : { id, category, icon, title, description, earned, earnedAt, progress: { current, target, unit } }.
  * earnedAt = première date où la condition devient vraie (parcours chronologique).
  */
-export function computeBadges({ entries = [], settings = {}, photos = null, measurements = null } = {}) {
+export function computeBadges({ entries = [], settings = {}, photos = null, measurements = null, today = null } = {}) {
   const unit = settings.unit === 'lbs' ? 'lbs' : 'kg'
   const asc = [...entries].filter((entry) => entry?.date && Number.isFinite(Number(entry.weight)))
   asc.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+  const now = today ? new Date(`${today}T12:00:00`) : new Date()
 
   const start = resolveChallengeStart(settings, entries)
   const since = start ? asc.filter((entry) => entry.date >= start.startDate) : []
   const latest = since[since.length - 1] ?? null
-  const lossAt = (entry) => start.startWeight - entry.weight
+  // Paliers « poids » (ids loss-* stables) = progrès dans le sens de l'objectif : kilos perdus,
+  // ou pris pour un objectif de prise de poids. Sans objectif perte/prise : badges « hors sujet ».
+  const direction = resolveGoalDirection(settings, entries)
+  const isGain = direction === 'gain'
+  const weightRelevant = direction === 'loss' || direction === 'gain'
+  const lossAt = (entry) => (isGain ? entry.weight - start.startWeight : start.startWeight - entry.weight)
 
   const target = Number(settings.targetWeight)
-  const goalSpan = start && Number.isFinite(target) ? target - start.startWeight : 0
+  const goalSpan = start && isProfileSet(settings) && Number.isFinite(target) ? target - start.startWeight : 0
   const goalPercentAt = (entry) => (goalSpan ? ((entry.weight - start.startWeight) / goalSpan) * 100 : 0)
 
-  const streak = longestStreak(asc.map((entry) => entry.date))
-  const photoList = photoDates(photos)
+  const streak = start
+    ? scheduleStreakTiers(scheduledDays({ schedule: settings.weighInSchedule, entries: asc, from: start.startDate, now }))
+    : { length: 0, reachedAt: {} }
+  const photoList = photoDates(photos).filter((date) => !start || date >= start.startDate)
 
   const cmList = toMeasurementList(measurements)
   const cmSeries = cmList.map((record, index) => ({
@@ -101,8 +89,8 @@ export function computeBadges({ entries = [], settings = {}, photos = null, meas
     switch (badge.category) {
       case 'loss': {
         const threshold = badge.tier[unit]
-        title = `−${threshold} ${unit}`
-        description = `${threshold} ${unit} perdus depuis le départ du défi`
+        title = `${isGain ? '+' : '−'}${threshold} ${unit}`
+        description = `${threshold} ${unit} ${isGain ? 'pris' : 'perdus'} depuis le départ du défi`
         if (start) earnedAt = firstDate(since, (entry) => lossAt(entry) >= threshold - EPSILON)
         progress = { current: latest ? Math.max(0, round1(lossAt(latest))) : 0, target: threshold, unit }
         break
@@ -117,34 +105,71 @@ export function computeBadges({ entries = [], settings = {}, photos = null, meas
         break
       }
       case 'streak':
-        title = `${badge.days} jours d’affilée`
-        description = `Une pesée chaque jour pendant ${badge.days} jours`
+        title = `${badge.days} pesées d’affilée`
+        description = `${badge.days} pesées prévues honorées d’affilée, selon ton rythme de pesée`
         earnedAt = streak.reachedAt[badge.days] ?? null
-        progress = { current: Math.min(streak.length, badge.days), target: badge.days, unit: 'jours' }
+        progress = { current: Math.min(streak.length, badge.days), target: badge.days, unit: 'pesées' }
         break
       case 'photos':
         title = `${PHOTO_TARGET} photos`
-        description = `${PHOTO_TARGET} photos de progression enregistrées`
+        description = `${PHOTO_TARGET} photos de progression enregistrées depuis le départ du défi`
         earnedAt = photoList[PHOTO_TARGET - 1] ?? null
         progress = { current: Math.min(photoList.length, PHOTO_TARGET), target: PHOTO_TARGET, unit: 'photos' }
         break
-      default:
-        title = `−${CM_TARGET} cm`
-        description = `${CM_TARGET} cm perdus au total sur tes mensurations`
-        earnedAt = firstDate(cmSeries, (point) => point.total != null && point.total <= -CM_TARGET + EPSILON)
-        progress = { current: latestCm != null ? Math.max(0, round1(-latestCm)) : 0, target: CM_TARGET, unit: 'cm' }
+      default: {
+        // Mensurations dans le sens de l'objectif : centimètres perdus, ou pris en prise de poids.
+        const cmSign = isGain ? 1 : -1
+        title = `${isGain ? '+' : '−'}${CM_TARGET} cm`
+        description = `${CM_TARGET} cm ${isGain ? 'pris' : 'perdus'} au total sur tes mensurations`
+        earnedAt = firstDate(cmSeries, (point) => point.total != null && point.total * cmSign >= CM_TARGET - EPSILON)
+        progress = {
+          current: latestCm != null ? Math.max(0, round1(latestCm * cmSign)) : 0,
+          target: CM_TARGET,
+          unit: 'cm',
+        }
+      }
     }
+    const earned = earnedAt != null
     return {
       id: badge.id,
       category: badge.category,
       icon: badge.icon,
       title,
       description,
-      earned: earnedAt != null,
+      earned,
       earnedAt,
       progress,
+      // Paliers de poids / objectif sans objectif de perte ou de prise : ni proposés ni comptés (sauf obtenus).
+      relevant: earned || (badge.category !== 'loss' && badge.category !== 'goal') || weightRelevant,
     }
   })
+}
+
+/** Plus longue série de pesées prévues honorées + date d'atteinte de chaque palier. */
+function scheduleStreakTiers(days, tiers = STREAK_TIERS) {
+  let run = 0
+  let length = 0
+  const reachedAt = {}
+  for (const day of days) {
+    if (day.pending) continue
+    run = day.done ? run + 1 : 0
+    length = Math.max(length, run)
+    for (const tier of tiers) if (run === tier && !reachedAt[tier]) reachedAt[tier] = day.date
+  }
+  return { length, reachedAt }
+}
+
+/**
+ * Les `count` prochains badges à viser : pertinents, non obtenus, les plus avancés d'abord
+ * (à égalité : ordre du catalogue).
+ */
+export function nextBadges(badges, count = 3) {
+  return (badges ?? [])
+    .map((badge, index) => ({ badge, index, ratio: badgeProgressRatio(badge.progress) }))
+    .filter(({ badge }) => !badge.earned && badge.relevant !== false)
+    .sort((a, b) => b.ratio - a.ratio || a.index - b.index)
+    .slice(0, count)
+    .map(({ badge }) => badge)
 }
 
 /** Badges obtenus absents de `seenIds` (null = rien à célébrer). */
@@ -178,7 +203,7 @@ export function formatBadgeRemaining(progress) {
   if (left <= 1e-9) return 'Presque !'
   const decimal = unit === 'kg' || unit === 'lbs' || unit === 'cm'
   const amount = formatNumber(decimal ? Math.round(left * 10) / 10 : Math.ceil(left), decimal ? 1 : 0)
-  const singular = { jours: 'jour', photos: 'photo' }
+  const singular = { jours: 'jour', photos: 'photo', pesées: 'pesée' }
   const label = !decimal && Math.ceil(left) === 1 ? (singular[unit] ?? unit) : unit
   return `Encore ${amount} ${label}`
 }
