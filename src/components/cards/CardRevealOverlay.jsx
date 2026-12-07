@@ -94,7 +94,7 @@ function Reveal({ cards, imageUrls, onDismiss }) {
             <p key={card.id} className="mt-2 first:mt-0">
               <span className="block text-[19px] font-bold leading-snug">{card.name}</span>
               <span className="block text-[14px] font-semibold text-text-secondary">
-                {card.lineLabel} · carte {card.stage}/6{card.shiny ? ' · Shiny' : ''}
+                {card.lineLabel} · {card.bonus ? 'carte Bonus' : `carte ${card.stage}/6`}{card.shiny ? ' · Shiny' : ''}
               </span>
             </p>
           ))}

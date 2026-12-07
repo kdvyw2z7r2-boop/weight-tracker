@@ -5,6 +5,8 @@ import {
   cardImagePath,
   computeHeroCards,
   formatCardNumber,
+  BONUS_CARD_ID,
+  computeBonusProgress,
   heroCardIds,
   heroCollectionHint,
   newlyUnlockedCards,
@@ -39,9 +41,11 @@ describe('catalogue', () => {
       ['spider', 'Spider-Man'],
     ])
     expect(CARD_THRESHOLDS).toEqual([0, 20, 40, 60, 80, 100])
-    expect(heroCardIds()).toHaveLength(12)
+    expect(heroCardIds()).toHaveLength(13)
+    expect(heroCardIds()).toContain('bat-bonus')
     expect(heroCardIds()[0]).toBe('bat-1')
     expect(heroCardIds().at(-1)).toBe('spider-6')
+    expect(heroCardIds()[6]).toBe('bat-bonus')
   })
 
   it('noms par défaut', () => {
@@ -53,6 +57,7 @@ describe('catalogue', () => {
       'Le Protecteur de Gotham',
       'Le Dark Knight',
       'Dark Knight Shiny',
+      'Le Survivant',
     ])
     expect(cards.filter((c) => c.line === 'spider').map((c) => c.name)).toEqual([
       'Peter Parker',
@@ -229,5 +234,92 @@ describe('newlyUnlockedCards', () => {
   })
   it('cartes débloquées non vues', () => {
     expect(newlyUnlockedCards(cards, ['bat-1']).map((c) => c.id)).toEqual(['bat-2'])
+  })
+})
+
+const daily = (n, weightAt) =>
+  Array.from({ length: n }, (_, i) => {
+    const d = new Date(Date.UTC(2026, 10, 1 + i))
+    return [d.toISOString().slice(0, 10), weightAt(i)]
+  })
+const bonusSettings = (extra = {}) => goalSettings({ challengeStartWeight: 90, ...extra })
+
+describe('carte BONUS « Un mois sans reprise »', () => {
+  it('7e carte de la ligne Batman, id bat-bonus, nom par défaut, sans seuil', () => {
+    const cards = computeHeroCards(statsFor([['2026-11-01', 90]], bonusSettings()), {})
+    const bonus = cards.find((c) => c.id === BONUS_CARD_ID)
+    expect(cards).toHaveLength(13)
+    expect(cards.filter((c) => c.line === 'bat').at(-1).id).toBe('bat-bonus')
+    expect(bonus).toMatchObject({ name: 'Le Survivant', bonus: true, unlocked: false, threshold: null })
+    expect(cardImagePath('u1', 'bat-bonus')).toBe('u1/cards/bat-bonus.webp')
+  })
+
+  it('débloquée à D1 : ≥ 30 jours, ≥ 8 pesées, tendance qui descend', () => {
+    const list = daily(40, (i) => 90 - i * 0.1)
+    const bonus = byId(computeHeroCards(statsFor(list, bonusSettings()), {}))['bat-bonus']
+    expect(bonus.unlocked).toBe(true)
+    expect(bonus.unlockedAt).toBe('2026-12-01')
+  })
+
+  it('rename via settings.heroCards', () => {
+    const list = daily(40, (i) => 90 - i * 0.1)
+    const settings = bonusSettings({ heroCards: { 'bat-bonus': { name: 'Rescapé', updatedAt: 1 } } })
+    expect(byId(computeHeroCards(statsFor(list, settings), settings))['bat-bonus'].name).toBe('Rescapé')
+  })
+
+  it('reprise de plus de 0,5 kg sur toute la période : reste verrouillée', () => {
+    const list = daily(40, (i) => 80 + i * 0.3)
+    const stats = statsFor(list, bonusSettings({ challengeStartWeight: 80, targetWeight: 70 }))
+    expect(byId(computeHeroCards(stats, {}))['bat-bonus'].unlocked).toBe(false)
+  })
+
+  it('moins de 8 pesées sur 30 jours : verrouillée', () => {
+    const list = [0, 5, 10, 15, 20, 25, 31].map((i) => daily(40, (k) => 90 - k * 0.1)[i])
+    expect(computeBonusProgress(statsFor(list, bonusSettings())).unlocked).toBe(false)
+    const eight = [0, 4, 8, 12, 16, 20, 25, 31].map((i) => daily(40, (k) => 90 - k * 0.1)[i])
+    expect(computeBonusProgress(statsFor(eight, bonusSettings()))).toMatchObject({ unlocked: true, unlockedAt: '2026-12-02' })
+  })
+
+  it('une fenêtre plus tardive suffit après une reprise initiale', () => {
+    // Remonte 30 jours puis stable/baisse 35 jours.
+    const list = daily(70, (i) => (i < 25 ? 80 + i * 0.4 : 90 - (i - 25) * 0.1))
+    const p = computeBonusProgress(statsFor(list, bonusSettings({ challengeStartWeight: 80, targetWeight: 70 })))
+    expect(p.unlocked).toBe(true)
+    expect(p.unlockedAt > '2026-11-30').toBe(true)
+  })
+
+  it('objectif de prise : la tendance ne doit pas baisser de plus de 0,5', () => {
+    const settings = bonusSettings({ challengeStartWeight: 70, targetWeight: 80 })
+    expect(computeBonusProgress(statsFor(daily(40, (i) => 70 + i * 0.1), settings)).unlocked).toBe(true)
+    expect(computeBonusProgress(statsFor(daily(40, (i) => 70 - i * 0.3), settings)).unlocked).toBe(false)
+  })
+
+  it('maintien : ±0,5 autour de la tendance de départ', () => {
+    const settings = bonusSettings({ challengeStartWeight: 80, targetWeight: 80 })
+    expect(computeBonusProgress(statsFor(daily(40, (i) => 80 + (i % 2) * 0.2), settings)).unlocked).toBe(true)
+    expect(computeBonusProgress(statsFor(daily(40, (i) => 80 - i * 0.2), settings)).unlocked).toBe(false)
+  })
+
+  it('progression : jours sans reprise (plafonnés à 30) et reste', () => {
+    const p = computeBonusProgress(statsFor(daily(10, (i) => 90 - i * 0.1), bonusSettings()))
+    expect(p).toMatchObject({ unlocked: false, days: 9, remainingDays: 21 })
+    const done = computeBonusProgress(statsFor(daily(60, (i) => 90 - i * 0.1), bonusSettings()))
+    expect(done.days).toBe(30)
+    expect(done.remainingDays).toBe(0)
+  })
+
+  it('progression : repart à zéro après une reprise', () => {
+    const list = daily(20, (i) => (i < 10 ? 90 - i * 0.1 : 89 + (i - 9) * 0.6))
+    const p = computeBonusProgress(statsFor(list, bonusSettings()))
+    expect(p.days).toBeLessThan(5)
+  })
+
+  it('sans pesée : 0 jour', () => {
+    expect(computeBonusProgress(null)).toMatchObject({ unlocked: false, days: 0, remainingDays: 30 })
+  })
+
+  it('sans objectif : traité comme une perte', () => {
+    const settings = { ...defaultSettings, challengeStartDate: '2026-11-01', challengeStartWeight: 90 }
+    expect(computeBonusProgress(statsFor(daily(40, (i) => 90 - i * 0.1), settings)).unlocked).toBe(true)
   })
 })

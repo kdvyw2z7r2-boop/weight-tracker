@@ -99,7 +99,45 @@ function NameEditor({ card, onRename }) {
   )
 }
 
+function BonusProgressBlock({ card }) {
+  if (card.unlocked) {
+    return (
+      <div className="glass-sm p-4 text-center">
+        <p className="text-[15px] font-semibold text-text-primary">Un mois sans reprise</p>
+        <p className="mt-0.5 text-[13px] text-text-secondary">Bonus obtenu : 30 jours sans reprise de plus de 0,5 kg.</p>
+      </div>
+    )
+  }
+  const days = card.bonusDays ?? 0
+  const left = card.bonusRemainingDays ?? 30
+  const ratio = Math.min(1, days / 30)
+  return (
+    <div className="glass-sm p-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-[13px] font-semibold text-text-secondary">Pour la débloquer</p>
+        <p className="text-[15px] font-bold tabular-nums text-text-primary">Jour {days}/30 sans reprise</p>
+      </div>
+      <div
+        className="mt-2 h-2 overflow-hidden rounded-full bg-track"
+        role="progressbar"
+        aria-label="Jours sans reprise"
+        aria-valuemin={0}
+        aria-valuemax={30}
+        aria-valuenow={days}
+      >
+        <div className="h-full rounded-full bg-accent" style={{ width: `${Math.max(ratio * 100, ratio > 0 ? 4 : 0)}%` }} />
+      </div>
+      <p className="mt-2 text-[14px] font-semibold text-accent-text">
+        {left > 0
+          ? `Reste ${left} jour${left > 1 ? 's' : ''} sans reprendre plus de 0,5 kg`
+          : 'Il manque encore des pesées : 8 minimum sur la période'}
+      </p>
+    </div>
+  )
+}
+
 function ProgressBlock({ card, cards, progressPct }) {
+  if (card.bonus) return <BonusProgressBlock card={card} />
   const target = card.nextThreshold == null ? null : cards.find((c) => c.line === card.line && c.threshold === card.nextThreshold)
   const pct = Number.isFinite(progressPct) ? progressPct : 0
   if (!target) {
@@ -200,7 +238,7 @@ function CardDetail({ card, cards, imageUrl, onImageError, progressPct, actions 
             </svg>
           </button>
           <p className="liquid-glass glass-bar px-3.5 py-2 text-[13px] font-semibold tabular-nums text-text-primary">
-            {card.lineLabel} · {formatCardNumber(card.stage)}
+            {card.lineLabel} · {card.bonus ? 'Bonus' : formatCardNumber(card.stage)}
           </p>
           <span className="w-11" aria-hidden="true" />
         </div>
@@ -222,9 +260,11 @@ function CardDetail({ card, cards, imageUrl, onImageError, progressPct, actions 
                 ? card.unlockedAt
                   ? `Débloquée le ${formatDateEntry(card.unlockedAt)}`
                   : 'Débloquée'
-                : card.threshold === 0
-                  ? 'Débloquée à la 1ʳᵉ pesée du défi'
-                  : `Débloquée à ${card.threshold} % de ton objectif`}
+                : card.bonus
+                  ? 'Bonus · 1 mois sans reprise'
+                  : card.threshold === 0
+                    ? 'Débloquée à la 1ʳᵉ pesée du défi'
+                    : `Débloquée à ${card.threshold} % de ton objectif`}
             </p>
           </div>
 
