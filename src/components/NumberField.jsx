@@ -2,12 +2,13 @@ import { useId, useState } from 'react'
 import { resolveCommit } from '../utils/number'
 
 const inputClass =
-  'glass-field h-12 w-full px-4 text-base'
+  'glass-field h-12 w-full px-4 text-base placeholder:text-text-tertiary'
 
-function NumberField({ label, value, min, max, decimals, format, onCommit }) {
+/** Champ numérique validé au blur / Entrée. `value` null → champ vide (placeholder). */
+function NumberField({ label, value, min, max, decimals, format, onCommit, placeholder }) {
   const id = useId()
   const [focused, setFocused] = useState(false)
-  const display = format(value)
+  const display = value == null || value === '' ? '' : format(value)
   const [draft, setDraft] = useState(display)
   const [lastDisplay, setLastDisplay] = useState(display)
 
@@ -46,6 +47,7 @@ function NumberField({ label, value, min, max, decimals, format, onCommit }) {
         onKeyDown={(event) => {
           if (event.key === 'Enter') event.currentTarget.blur()
         }}
+        placeholder={placeholder}
         className={inputClass}
       />
     </div>

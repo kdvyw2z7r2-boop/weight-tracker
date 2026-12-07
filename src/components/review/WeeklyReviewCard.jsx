@@ -150,7 +150,7 @@ function WeeklyReviewCard({ entries, settings, photosByDate, measurements, badge
           ) : null}
           {review.measurementDelta ? (
             <Row label="Mensurations">
-              <span className={review.measurementDelta.total < 0 ? 'text-good-text' : 'text-text-primary'}>
+              <span className={goodDirection(review.measurementDelta.total) ? 'text-good-text' : 'text-text-primary'}>
                 {formatCmDelta(review.measurementDelta.total)}
               </span>
             </Row>
