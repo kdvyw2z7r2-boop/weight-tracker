@@ -6,7 +6,7 @@ import PhotoOptionsSheet from "../components/photos/PhotoOptionsSheet";
 import PhotoTimeline from "../components/photos/PhotoTimeline";
 import GlassButton from "../components/ui/GlassButton";
 import GlassCard from "../components/ui/GlassCard";
-import SegmentedControl from "../components/ui/SegmentedControl";
+import CompareModeMenu from "../components/photos/CompareModeMenu";
 import { todayIso } from "../utils/challenge";
 import { formatDays, formatDelta } from "../utils/format";
 import { formatDateCompact, formatDateEntry } from "../utils/locale";
@@ -30,16 +30,15 @@ const MODE_OPTIONS = [
 const MODES = MODE_OPTIONS.map((option) => option.value);
 
 const SHORTCUTS = [
-  { key: "start", label: "Départ → Aujourd’hui" },
-  { key: "d30", label: "30 jours" },
-  { key: "d7", label: "7 jours" },
+  { key: "start", label: "Départ", title: "Départ → aujourd’hui" },
+  { key: "d30", label: "30 jours", title: "Il y a 30 jours → aujourd’hui" },
+  { key: "d7", label: "7 jours", title: "Il y a 7 jours → aujourd’hui" },
 ];
 
-// Hauteur du comparateur bornée pour garder la frise à l'écran. Rideau/fondu : pas de rangée
-// de pastilles Avant/Après (les étiquettes du cadre en tiennent lieu) ni de curseur sous le cadre,
-// d'où un cadre plus haut (≈ 315 px, soit 177 px de large, à 390×844).
-const SIDE_HEIGHT = "calc(100svh - 585px)";
-const SINGLE_HEIGHT = "calc(100svh - 529px)";
+// Comparateur en grand, mais borné pour garder la frise (et ses poids) au-dessus de la barre
+// d'onglets à 390×844 : côte à côte ≈ 300 px de haut, cadre unique ≈ 335 px (188 px de large).
+const SIDE_HEIGHT = "calc(100svh - 540px)";
+const SINGLE_HEIGHT = "calc(100svh - 505px)";
 const COMPARER_STYLE = {
   side: { maxWidth: `clamp(280px, calc(${SIDE_HEIGHT} * 1.125 + 24px), 100%)` },
   single: { maxWidth: `clamp(176px, calc(${SINGLE_HEIGHT} * 0.5625 + 16px), 331px)` },
@@ -81,15 +80,19 @@ const samePair = (a, b) =>
   a.before.date === b.before.date &&
   (a.after?.date ?? null) === (b.after?.date ?? null);
 
-function Header({ children = null }) {
+function Header({ subtitle }) {
   return (
-    <div className="space-y-3">
-      <h2 className="screen-title">
-        Photos
-      </h2>
-      {children}
+    <div className="animate-fade-up">
+      <h2 className="screen-title">Photos</h2>
+      <p className="screen-subtitle">{subtitle}</p>
     </div>
   );
+}
+
+function photosSubtitle(photos) {
+  if (!photos.length) return "Ta transformation en images";
+  const count = `${photos.length} photo${photos.length > 1 ? "s" : ""}`;
+  return `${count} · dernière le ${formatDateCompact(photos.at(-1).date)}`;
 }
 
 function CameraIllustration() {
@@ -143,6 +146,7 @@ function PhotosScreen({
 
   const [mode, setMode] = useState(readMode);
   const [selection, setSelection] = useState(null);
+  const [lastShortcut, setLastShortcut] = useState(null);
   const [activeSlot, setActiveSlot] = useState("after");
   const [appliedFocus, setAppliedFocus] = useState(null);
   const [optionsPhoto, setOptionsPhoto] = useState(null);
@@ -179,7 +183,10 @@ function PhotosScreen({
 
   const applyShortcut = (key) => {
     const next = shortcutPair(photos, key, ctx);
-    if (next) setSelection(toSelection(next));
+    if (next) {
+      setSelection(toSelection(next));
+      setLastShortcut(key);
+    }
   };
 
   const handleSelect = (photo) => {
@@ -212,7 +219,7 @@ function PhotosScreen({
   if (!isSupabaseConfigured) {
     return (
       <section className="space-y-4">
-        <Header />
+        <Header subtitle={photosSubtitle([])} />
         <GlassCard className="animate-fade-up flex flex-col items-center px-5 py-12 text-center">
           <div className="empty-state-icon mb-4 flex h-14 w-14 items-center justify-center rounded-2xl text-text-secondary">
             <CameraIllustration />
@@ -230,7 +237,7 @@ function PhotosScreen({
   if (!photos.length) {
     return (
       <section className="space-y-4">
-        <Header />
+        <Header subtitle={photosSubtitle(photos)} />
         <GlassCard className="animate-fade-up flex flex-col items-center px-5 py-12 text-center">
           <div className="empty-state-icon mb-5 flex h-16 w-16 items-center justify-center rounded-2xl text-text-secondary">
             <CameraIllustration />
@@ -253,6 +260,16 @@ function PhotosScreen({
   const visibleShortcuts = SHORTCUTS.filter(
     (s) => s.key === "start" || photos.length >= 2,
   );
+  // Un seul raccourci actif, même si deux donnent la même paire : le dernier choisi, sinon le premier.
+  const matching = visibleShortcuts
+    .filter(
+      (s) =>
+        shortcuts[s.key] && samePair(pair, shortcutPair(photos, s.key, ctx)),
+    )
+    .map((s) => s.key);
+  const activeShortcut = matching.includes(lastShortcut)
+    ? lastShortcut
+    : (matching[0] ?? null);
   const showSlots = photos.length >= 2 && pair?.after;
   const singleFrame = Boolean(pair?.after) && mode !== "side";
   const slots = showSlots
@@ -275,53 +292,7 @@ function PhotosScreen({
 
   return (
     <section className="space-y-3" aria-busy={refreshing}>
-      <Header>
-        {pair?.after ? (
-          <SegmentedControl
-            options={MODE_OPTIONS}
-            value={mode}
-            onChange={changeMode}
-            ariaLabel="Mode de comparaison"
-          />
-        ) : null}
-      </Header>
-
-      <div
-        className="flex flex-wrap gap-2"
-        role="group"
-        aria-label="Raccourcis de comparaison"
-        aria-describedby={disabledReasons.length ? reasonId : undefined}
-      >
-        {visibleShortcuts.map((shortcut) => {
-          const enabled = shortcuts[shortcut.key];
-          const active =
-            enabled && samePair(pair, shortcutPair(photos, shortcut.key, ctx));
-          return (
-            <button
-              key={shortcut.key}
-              type="button"
-              disabled={!enabled}
-              title={
-                enabled
-                  ? undefined
-                  : shortcutDisabledReason(photos, shortcut.key, ctx)
-              }
-              aria-pressed={active}
-              onClick={() => applyShortcut(shortcut.key)}
-              className={`press-button glass-pill min-h-[44px] px-4 text-[13px] font-semibold disabled:cursor-not-allowed disabled:opacity-45 ${
-                active ? "glass-pill-active" : "text-text-secondary"
-              }`}
-            >
-              {shortcut.label}
-            </button>
-          );
-        })}
-      </div>
-      {disabledReasons.length ? (
-        <p id={reasonId} className="-mt-1 text-[12px] text-text-secondary">
-          {disabledReasons.join(" · ")}
-        </p>
-      ) : null}
+      <Header subtitle={photosSubtitle(photos)} />
 
       {pair ? (
         <GlassCard
@@ -332,7 +303,7 @@ function PhotosScreen({
             before={pair.before}
             after={pair.after}
             mode={mode}
-            slots={singleFrame ? slots : undefined}
+            slots={slots}
             onImageError={handleImageError}
             onRetryUrl={refreshing ? undefined : onRefreshUrls}
           />
@@ -350,22 +321,50 @@ function PhotosScreen({
         </p>
       ) : null}
 
-      {showSlots && !singleFrame ? (
-        <SegmentedControl
-          ariaLabel="Photo à modifier"
-          value={activeSlot}
-          onChange={setActiveSlot}
-          options={[
-            {
-              value: "before",
-              label: `Avant · ${formatDateCompact(pair.before.date)}`,
-            },
-            {
-              value: "after",
-              label: `Après · ${formatDateCompact(pair.after.date)}`,
-            },
-          ]}
-        />
+      <div className={`flex items-center gap-2 ${photos.length < 2 ? "hidden" : ""}`}>
+        <div
+          className="flex min-w-0 flex-1 gap-1.5"
+          role="group"
+          aria-label="Raccourcis de comparaison"
+          aria-describedby={disabledReasons.length && photos.length >= 2 ? reasonId : undefined}
+        >
+          {visibleShortcuts.map((shortcut) => {
+            const enabled = shortcuts[shortcut.key];
+            const active = shortcut.key === activeShortcut;
+            return (
+              <button
+                key={shortcut.key}
+                type="button"
+                disabled={!enabled}
+                title={
+                  enabled
+                    ? shortcut.title
+                    : shortcutDisabledReason(photos, shortcut.key, ctx)
+                }
+                aria-label={shortcut.title}
+                aria-pressed={active}
+                onClick={() => applyShortcut(shortcut.key)}
+                className={`press-button glass-pill min-h-[44px] whitespace-nowrap px-3 text-[13px] font-semibold disabled:cursor-not-allowed disabled:opacity-45 ${
+                  active ? "glass-pill-active" : "text-text-secondary"
+                }`}
+              >
+                {shortcut.label}
+              </button>
+            );
+          })}
+        </div>
+        {pair?.after ? (
+          <CompareModeMenu
+            options={MODE_OPTIONS}
+            value={mode}
+            onChange={changeMode}
+          />
+        ) : null}
+      </div>
+      {disabledReasons.length && photos.length >= 2 ? (
+        <p id={reasonId} className="-mt-1 text-[12px] text-text-secondary">
+          {disabledReasons.join(" · ")}
+        </p>
       ) : null}
 
       <PhotoTimeline

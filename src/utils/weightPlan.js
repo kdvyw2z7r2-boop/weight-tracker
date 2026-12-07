@@ -1,4 +1,5 @@
 import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
+import { formatPace } from './format'
 import { KG_TO_LBS } from './units'
 
 export { formatPace, formatWeight } from './format'
@@ -50,13 +51,18 @@ export function getPaceRange(unit = 'kg') {
   }
 }
 
+/**
+ * Plan linéaire de `startWeight` à `targetWeight` au rythme `weeklyPace` (valeur absolue, unité/sem.),
+ * en perte comme en prise de poids. `direction` : 'loss' | 'gain'. `totalLoss` (historique) = départ − cible.
+ */
 export function computeWeightPlan({ startWeight, targetWeight, weeklyPace, startDate }) {
   if (!startWeight || !targetWeight || !weeklyPace || !startDate) return null
 
-  const totalLoss = startWeight - targetWeight
-  if (totalLoss <= 0) return null
+  const totalChange = targetWeight - startWeight
+  if (Math.abs(totalChange) < 1e-9 || weeklyPace <= 0) return null
+  const direction = totalChange < 0 ? 'loss' : 'gain'
 
-  const totalWeeks = totalLoss / weeklyPace
+  const totalWeeks = Math.abs(totalChange) / weeklyPace
   const totalDays = Math.ceil(totalWeeks * 7)
   const start = parseISO(startDate)
   const endDate = addDays(start, totalDays)
@@ -65,7 +71,7 @@ export function computeWeightPlan({ startWeight, targetWeight, weeklyPace, start
   const checkpointCount = Math.min(3, Math.max(1, Math.round(totalWeeks / 6)))
   const checkpoints = Array.from({ length: checkpointCount }, (_, index) => {
     const fraction = (index + 1) / (checkpointCount + 1)
-    const weight = Number((startWeight - totalLoss * fraction).toFixed(1))
+    const weight = Number((startWeight + totalChange * fraction).toFixed(1))
     const days = Math.round(totalDays * fraction)
     const date = toIsoDate(addDays(start, days))
     return { id: index + 1, weight, date, days, fraction, label: toChartLabel(date) }
@@ -79,12 +85,68 @@ export function computeWeightPlan({ startWeight, targetWeight, weeklyPace, start
     weeklyPace,
     startDate,
     endDate: endDateIso,
+    direction,
+    totalChange,
     totalWeeks,
     totalDays,
-    totalLoss,
+    totalLoss: startWeight - targetWeight,
     checkpoints,
     trajectory,
   }
+}
+
+/** Rythme signé : « −0,45 kg/sem. », « +0,30 lbs/sem. », « 0,00 kg/sem. » ; « — » si inconnu. */
+export function formatSignedPace(perWeek, unit = 'kg') {
+  if (perWeek == null || !Number.isFinite(perWeek)) return '—'
+  const rounded = Math.round(perWeek * 100) / 100
+  const sign = rounded < 0 ? '−' : rounded > 0 ? '+' : ''
+  return `${sign}${formatPace(Math.abs(rounded), unit)}`
+}
+
+/** Poids prévu par le plan à une date (linéaire, borné au départ / à l'objectif). */
+export function expectedWeightAt(plan, isoDate) {
+  if (!plan || !isoDate) return null
+  const days = differenceInCalendarDays(parseISO(isoDate), parseISO(plan.startDate))
+  const ratio = Math.min(1, Math.max(0, days / Math.max(1, plan.totalDays)))
+  return plan.startWeight + (plan.targetWeight - plan.startWeight) * ratio
+}
+
+/** Tolérance « dans les temps » (unité de l'utilisateur). */
+const onTrackTolerance = (unit) => (unit === 'lbs' ? 0.7 : 0.3)
+
+/**
+ * Où en est-on par rapport au plan ? Compare la tendance (poids réel) au poids prévu aujourd'hui.
+ * -> { status: 'ahead' | 'on-track' | 'behind', gap (unité, > 0 = d'avance), expected,
+ *      targetPerWeek (signé), measuredPerWeek (signé | null) } ; null sans plan ou sans tendance.
+ */
+export function planStatus({ plan, trendValue, pace = null, unit = 'kg', today }) {
+  if (!plan || !Number.isFinite(trendValue) || !today) return null
+  if (today < plan.startDate) return null
+  const expected = expectedWeightAt(plan, today)
+  const sign = plan.direction === 'gain' ? 1 : -1
+  const gap = (trendValue - expected) * sign
+  const tolerance = onTrackTolerance(unit)
+  const status = gap > tolerance ? 'ahead' : gap < -tolerance ? 'behind' : 'on-track'
+  return {
+    status,
+    gap: Math.round(gap * 100) / 100,
+    expected: Math.round(expected * 100) / 100,
+    targetPerWeek: sign * plan.weeklyPace,
+    measuredPerWeek: pace?.perWeek ?? null,
+  }
+}
+
+/**
+ * Prochain palier par date (aujourd'hui compris) et s'il est déjà atteint par `weight`
+ * (dans le sens du plan). -> { checkpoint, reached } | null si tous les paliers sont passés.
+ */
+export function nextMilestone(plan, weight, today) {
+  if (!plan?.checkpoints?.length || !today) return null
+  const checkpoint = plan.checkpoints.find((cp) => cp.date >= today)
+  if (!checkpoint) return null
+  const reached =
+    Number.isFinite(weight) && (plan.direction === 'gain' ? weight >= checkpoint.weight : weight <= checkpoint.weight)
+  return { checkpoint, reached }
 }
 
 function buildTrajectory({ startWeight, targetWeight, startDate, endDateIso, checkpoints }) {
@@ -155,7 +217,7 @@ export function computeWeeklyRates(entries, plan) {
 
     const daysFromStart = differenceInCalendarDays(weekStart, start)
     const expectedWeight = Number(
-      (plan.startWeight - (daysFromStart / 7) * plan.weeklyPace).toFixed(1),
+      (plan.startWeight + (plan.direction === 'gain' ? 1 : -1) * (daysFromStart / 7) * plan.weeklyPace).toFixed(1),
     )
 
     weeks.push({

@@ -8,6 +8,7 @@ import {
   formatBadgeRemaining,
   longestStreak,
   newlyEarned,
+  nextBadges,
 } from './badges'
 
 // Pesées au format useSync (date DESC).
@@ -92,11 +93,20 @@ describe('computeBadges — régularité', () => {
     expect(longestStreak(dates)).toEqual({ length: 7, reachedAt: { 7: '2026-10-07' } })
   })
 
-  it('streak-7 : earnedAt = 7e jour consécutif, même si la série est rompue depuis', () => {
+  it('streak-7 : earnedAt = 7e pesée prévue honorée d’affilée, même si la série est rompue depuis', () => {
     const list = entries(Array.from({ length: 8 }, (_, i) => [`2026-10-${String(i + 1).padStart(2, '0')}`, 80]).concat([['2026-10-20', 80]]))
     const b = byId(computeBadges({ entries: list, settings: base, today: '2026-10-25' }))
     expect(b['streak-7'].earnedAt).toBe('2026-10-07')
-    expect(b['streak-30'].progress).toEqual({ current: 8, target: 30, unit: 'jours' })
+    expect(b['streak-7'].title).toBe('7 pesées d’affilée')
+    expect(b['streak-30'].progress).toEqual({ current: 8, target: 30, unit: 'pesées' })
+  })
+
+  it('série selon le rythme de pesée (lun/mer/ven) : les jours non prévus ne cassent pas la série', () => {
+    // 7 lun/mer/ven consécutifs du 2 au 16 nov. 2026
+    const days = ['2026-11-02', '2026-11-04', '2026-11-06', '2026-11-09', '2026-11-11', '2026-11-13', '2026-11-16']
+    const settings = { ...base, weighInSchedule: { mode: 'weekdays', days: [1, 3, 5] } }
+    const b = byId(computeBadges({ entries: entries(days.map((d) => [d, 80])), settings, today: '2026-11-17' }))
+    expect(b['streak-7'].earnedAt).toBe('2026-11-16')
   })
 
   it('série à cheval sur un changement d’heure (TZ locale) reste consécutive', () => {
@@ -128,10 +138,47 @@ describe('computeBadges — photos et mensurations', () => {
     expect(partial['cm-5'].progress).toEqual({ current: 4, target: 5, unit: 'cm' })
   })
 
+  it('photos : comptées depuis le départ du défi', () => {
+    const photos = { '2026-09-01': { storagePath: 'x' }, '2026-10-02': { storagePath: 'y' } }
+    const list = entries([['2026-10-01', 90]])
+    const b = byId(computeBadges({ entries: list, settings: { ...base, challengeStartDate: '2026-10-01' }, photos }))
+    expect(b['photos-10'].progress.current).toBe(1)
+  })
+
+  it('cm-5 en prise de poids : +5 cm', () => {
+    const measurements = [
+      { id: 'a', date: '2026-10-01', arm: 30, chest: 95, updatedAt: 1 },
+      { id: 'b', date: '2026-11-01', arm: 32, chest: 98, updatedAt: 2 },
+    ]
+    const list = entries([['2026-10-01', 60], ['2026-10-10', 62]])
+    const b = byId(computeBadges({ entries: list, settings: { ...base, targetWeight: 70 }, measurements }))
+    expect(b['cm-5'].title).toBe('+5 cm')
+    expect(b['cm-5'].earnedAt).toBe('2026-11-01')
+  })
+
   it('aucune donnée → rien d’obtenu, pas d’erreur', () => {
     const badges = computeBadges({ entries: [], settings: base })
     expect(badges).toHaveLength(14)
     expect(badges.every((badge) => !badge.earned && badge.earnedAt === null)).toBe(true)
+  })
+})
+
+describe('nextBadges', () => {
+  it('3 prochains : non obtenus, pertinents, les plus avancés d’abord', () => {
+    const list = entries([['2026-10-01', 90], ['2026-10-10', 88.5]])
+    const badges = computeBadges({ entries: list, settings: { ...base, targetWeight: 80 }, today: '2026-10-10' })
+    const next = nextBadges(badges, 3)
+    expect(next).toHaveLength(3)
+    expect(next.every((badge) => !badge.earned)).toBe(true)
+    // 25 % du chemin : 15 / 25 = 60 % ; −3 kg : 1,5 / 3 = 50 %
+    expect(next.map((badge) => badge.id).slice(0, 2)).toEqual(['goal-25', 'loss-3'])
+  })
+
+  it('maintien : paliers de poids / objectif hors sujet', () => {
+    const list = entries([['2026-10-01', 70], ['2026-10-10', 70.2]])
+    const badges = computeBadges({ entries: list, settings: { ...base, targetWeight: 70 }, today: '2026-10-10' })
+    const next = nextBadges(badges, 14)
+    expect(next.some((badge) => badge.category === 'loss' || badge.category === 'goal')).toBe(false)
   })
 })
 
