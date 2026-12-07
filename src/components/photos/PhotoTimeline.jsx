@@ -1,8 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import usePrefersReducedMotion from '../../hooks/usePrefersReducedMotion'
 import { formatWeight } from '../../utils/format'
-import { formatDateCompact, formatMonthYear } from '../../utils/locale'
+import { format, parseISO } from 'date-fns'
+import { formatDateCompact, fr } from '../../utils/locale'
 import { groupByMonth } from '../../utils/progressPhotos'
+
+const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1)
+/** « Oct. 2026 » (frise) / « octobre 2026 » (lecteur d'écran). */
+const formatMonthShort = (monthKey) => capitalize(format(parseISO(`${monthKey}-01`), 'MMM yyyy', { locale: fr }))
+const formatMonthLong = (monthKey) => format(parseISO(`${monthKey}-01`), 'MMMM yyyy', { locale: fr })
 
 const LONG_PRESS_MS = 500
 
@@ -180,8 +186,11 @@ function PhotoTimeline({ photos, pair, activeSlot, onSelect, onOptions, onRetryU
       className="relative -mx-4 flex gap-4 overflow-x-auto px-4 pb-2 pt-1 [scrollbar-width:none]"
     >
       {groups.map((group) => (
-        <section key={group.monthKey} className="shrink-0" aria-label={formatMonthYear(group.monthKey)}>
-          <p className="section-label mb-2 whitespace-nowrap capitalize">{formatMonthYear(group.monthKey)}</p>
+        <section key={group.monthKey} className="shrink-0" aria-label={formatMonthLong(group.monthKey)}>
+          {/* Libellé court et collant : reste lisible quand la frise défile (jamais rogné). */}
+          <p className="section-label sticky left-0 mb-2 w-max whitespace-nowrap pr-2" aria-hidden="true">
+            {formatMonthShort(group.monthKey)}
+          </p>
           <ul className="flex gap-2">
             {group.photos.map((photo) => (
               <TimelineItem
