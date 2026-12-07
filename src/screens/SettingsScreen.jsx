@@ -13,6 +13,7 @@ import {
   todayIso,
 } from '../utils/challenge'
 import { useToast } from '../hooks/useToast'
+import { describePushStatus, detectIOS } from '../lib/push'
 import { formatDateShort } from '../utils/locale'
 import { formatPace, formatWeight, formatWeightWithUnit } from '../utils/format'
 import {
@@ -45,8 +46,36 @@ function StepperButton({ label, onClick, disabled, children }) {
   )
 }
 
+const PUSH_TONES = { ok: 'text-good-text', warn: 'text-accent-text', info: 'text-text-secondary' }
+
+/** Statut des notifications push de cet appareil + boutons « Activer » / « Tester la notification ». */
+function PushStatus({ status = 'default', enabled, busy, onEnable, onTest }) {
+  const info = describePushStatus(status, { enabled, ios: detectIOS() })
+  return (
+    <div className="space-y-3 py-3.5">
+      <p data-testid="push-status" role="status" className={`text-[13px] leading-relaxed ${PUSH_TONES[info.tone] ?? PUSH_TONES.info}`}>
+        {info.text}
+      </p>
+      {info.canEnable || info.canTest ? (
+        <div className="flex flex-wrap gap-2">
+          {info.canEnable ? (
+            <GlassButton onClick={onEnable} disabled={busy} className="flex-1">
+              Activer sur cet appareil
+            </GlassButton>
+          ) : null}
+          {info.canTest ? (
+            <GlassButton variant="secondary" onClick={onTest} className="flex-1">
+              Tester la notification
+            </GlassButton>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 /** Section « Pesées » : rythme (quotidien, jours choisis, intervalle), heure, alerte automatique. */
-function WeighInSection({ settings, updateSettings, onReminderToggle }) {
+function WeighInSection({ settings, updateSettings, onReminderToggle, push, onEnablePush, onTestPush }) {
   const schedule = normalizeWeighInSchedule(settings.weighInSchedule, settings.reminderTime)
   // reminderTime suit l'heure du rythme (compatibilité avec les anciennes versions).
   const save = (patch) => {
@@ -130,11 +159,7 @@ function WeighInSection({ settings, updateSettings, onReminderToggle }) {
           </div>
           <IOSSwitch checked={settings.reminderEnabled} onChange={onReminderToggle} label="Alerte automatique" />
         </div>
-        <p className="py-3.5 text-[13px] leading-relaxed text-text-secondary">
-          {typeof Notification !== 'undefined' && Notification.permission === 'denied'
-            ? "Notifications bloquées dans le navigateur : l'alerte s'affichera dans l'app."
-            : "L'alerte s'affiche à l'heure prévue si l'app est ouverte, ou dès que tu la rouvres. Installe l'app pour recevoir une notification."}
-        </p>
+        <PushStatus status={push?.status} enabled={settings.reminderEnabled} busy={push?.busy} onEnable={onEnablePush} onTest={onTestPush} />
       </GlassCard>
     </div>
   )
@@ -253,7 +278,7 @@ function ChallengeCard({ entries, settings, updateSettings }) {
   )
 }
 
-function SettingsScreen({ entriesApi, settings, updateSettings, onEditPlan }) {
+function SettingsScreen({ entriesApi, settings, updateSettings, onEditPlan, push }) {
   const { show } = useToast()
   const [isClearOpen, setIsClearOpen] = useState(false)
 
@@ -276,15 +301,32 @@ function SettingsScreen({ entriesApi, settings, updateSettings, onEditPlan }) {
     }
   }
 
+  const onEnablePush = async () => {
+    if (!push) return
+    const status = await push.enable()
+    if (status === 'subscribed') show('Notifications activées sur cet appareil.')
+  }
+
   const onReminderToggle = async (enabled) => {
-    if (enabled && 'Notification' in window && Notification.permission === 'default') {
-      try {
-        await Notification.requestPermission()
-      } catch {
-        // Ignore permission errors and keep setting change.
-      }
+    if (!enabled) {
+      updateSettings({ reminderEnabled: false })
+      return
     }
-    updateSettings({ reminderEnabled: enabled })
+    // Dans le geste du toggle, avant tout await : permission puis abonnement push
+    // (repli : simple permission pour l'alerte locale).
+    let pending = null
+    if (push && push.status !== 'unsupported' && push.status !== 'needs-install') {
+      pending = onEnablePush()
+    } else if ('Notification' in window && Notification.permission === 'default') {
+      pending = Notification.requestPermission().catch(() => {})
+    }
+    updateSettings({ reminderEnabled: true })
+    await pending
+  }
+
+  const onTestPush = async () => {
+    const ok = await push?.test()
+    if (!ok) show("Impossible d'afficher la notification sur cet appareil.", { tone: 'error' })
   }
 
 
@@ -347,7 +389,14 @@ function SettingsScreen({ entriesApi, settings, updateSettings, onEditPlan }) {
         </GlassCard>
       </div>
 
-      <WeighInSection settings={settings} updateSettings={updateSettings} onReminderToggle={onReminderToggle} />
+      <WeighInSection
+        settings={settings}
+        updateSettings={updateSettings}
+        onReminderToggle={onReminderToggle}
+        push={push}
+        onEnablePush={onEnablePush}
+        onTestPush={onTestPush}
+      />
 
       <AccountCard userId={entriesApi.userId} />
 
