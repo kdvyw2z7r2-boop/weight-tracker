@@ -9,6 +9,7 @@ import {
   mergeForLoad,
   mergeForSave,
   mergeMeasurements,
+  mergeHeroCards,
   pruneTombstones,
   settingsForImport,
   updateSyncMarkers,
@@ -461,5 +462,59 @@ describe('une pesée par jour', () => {
     const moved = editEntryById(list, 'b', { date: '2026-12-07' }, 77)
     expect(moved).toEqual([{ id: 'b', date: '2026-12-07', weight: 81, note: '', createdAt: 77 }])
     expect(editEntryById(list, 'zz', { weight: 1 }, 77)).toBe(list)
+  })
+})
+
+describe('cartes de la collection (settings.heroCards)', () => {
+  it('normalizeSettings : table vide par défaut, ids inconnus et champs invalides écartés', () => {
+    expect(normalizeSettings(null).heroCards).toEqual({})
+    expect(normalizeSettings({}).heroCards).toEqual({})
+    const raw = {
+      heroCards: {
+        'bat-2': { name: '  Nom  ', imagePath: 'u/cards/bat-2.webp', updatedAt: 5, junk: 1 },
+        'bat-9': { name: 'x', updatedAt: 1 },
+        'spider-1': { name: 3, updatedAt: 2 },
+        'spider-2': { name: 'sans date' },
+      },
+    }
+    expect(normalizeSettings(raw).heroCards).toEqual({
+      'bat-2': { name: 'Nom', imagePath: 'u/cards/bat-2.webp', updatedAt: 5 },
+      'spider-1': { updatedAt: 2 },
+    })
+  })
+
+  it('mergeHeroCards : carte par carte, updatedAt le plus récent gagne', () => {
+    const a = { 'bat-1': { name: 'A', updatedAt: 10 }, 'bat-2': { imagePath: 'p2', updatedAt: 1 } }
+    const b = { 'bat-1': { name: 'B', updatedAt: 5 }, 'spider-3': { name: 'S', updatedAt: 3 } }
+    expect(mergeHeroCards(a, b)).toEqual({
+      'bat-1': { name: 'A', updatedAt: 10 },
+      'bat-2': { imagePath: 'p2', updatedAt: 1 },
+      'spider-3': { name: 'S', updatedAt: 3 },
+    })
+  })
+
+  it('deux appareils : un renomme bat-1, l’autre met une image sur spider-2 — aucun n’écrase l’autre (sauvegarde)', () => {
+    const cloud = {
+      entries: [],
+      settings: { heroCards: { 'spider-2': { imagePath: 'u/cards/spider-2.webp', updatedAt: NOW } } },
+    }
+    const local = { entries: [], settings: { heroCards: { 'bat-1': { name: 'Moi', updatedAt: NOW + 1 } } } }
+    const merged = mergeForSave(local, cloud, NOW)
+    expect(Object.keys(merged.settings.heroCards)).toEqual(['bat-1', 'spider-2'])
+  })
+
+  it('chargement : le cloud ne fait pas disparaître une carte locale plus récente', () => {
+    const local = { heroCards: { 'bat-1': { name: 'Local', updatedAt: 20 } } }
+    const cloud = { heroCards: { 'bat-1': { name: 'Cloud', updatedAt: 10 }, 'bat-2': { name: 'C2', updatedAt: 1 } } }
+    const merged = mergeSettings(local, cloud, NOW)
+    expect(merged.heroCards['bat-1'].name).toBe('Local')
+    expect(merged.heroCards['bat-2'].name).toBe('C2')
+    expect(mergeForLoad({ entries: [], settings: local }, { entries: [], settings: cloud }, { now: NOW }).settings.heroCards['bat-1'].name).toBe('Local')
+  })
+
+  it('retrait d’image plus récent : l’image ne revient pas', () => {
+    const local = { entries: [], settings: { heroCards: { 'bat-1': { updatedAt: 30 } } } }
+    const cloud = { entries: [], settings: { heroCards: { 'bat-1': { imagePath: 'u/cards/bat-1.webp', updatedAt: 20 } } } }
+    expect(mergeForSave(local, cloud, NOW).settings.heroCards['bat-1']).toEqual({ updatedAt: 30 })
   })
 })

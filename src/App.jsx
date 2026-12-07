@@ -8,11 +8,14 @@ import AddPhotoFlow from './components/photos/AddPhotoFlow'
 import PhotoTimelapse from './components/photos/PhotoTimelapse'
 import WeightPlanModal from './components/WeightPlanModal'
 import CelebrationSheet from './components/badges/CelebrationSheet'
+import CardRevealOverlay from './components/cards/CardRevealOverlay'
 import GlassButton from './components/ui/GlassButton'
 import useDailyReminder from './hooks/useDailyReminder'
 import usePushReminders from './hooks/usePushReminders'
 import useScrollDirection from './hooks/useScrollDirection'
 import useBadgeCelebration from './hooks/useBadgeCelebration'
+import useCardImages from './hooks/useCardImages'
+import useCardReveal from './hooks/useCardReveal'
 import { useBlockingDialogOpen } from './hooks/dialogStack'
 import useSync from './hooks/useSync'
 import useChallengeStats from './hooks/useChallengeStats'
@@ -20,6 +23,7 @@ import { useToast } from './hooks/useToast'
 import useUserId from './hooks/useUserId'
 import { fetchPhotoBlob, PhotoUnavailableError } from './utils/fetchImage'
 import { canInitSeenBadges, computeBadges } from './utils/badges'
+import { computeHeroCards, heroCollectionHint } from './utils/heroCards'
 import { formatDateCompact } from './utils/locale'
 import { ghostFor, listPhotos } from './utils/progressPhotos'
 import { buildShareCaption, composeShareImage, makeShareFile, shareOrDownload } from './utils/shareImage'
@@ -146,6 +150,32 @@ function App() {
     ready: sync.hasLoaded && !sync.isLoading,
     canInitSeen: canInitSeenBadges(sync.syncStatus),
   })
+
+  // Collection de cartes : déblocage selon l'objectif, révélation des nouvelles (une fois par appareil).
+  const heroCards = useMemo(() => computeHeroCards(stats, settings), [stats, settings])
+  const { toCelebrate: cardsToReveal, dismiss: dismissCardReveal } = useCardReveal({
+    cards: heroCards,
+    userId,
+    ready: sync.hasLoaded && !sync.isLoading,
+    canInitSeen: canInitSeenBadges(sync.syncStatus),
+  })
+  const cardImages = useCardImages(sync.cardImageUrls, sync.refreshCardImageUrls)
+  const { renameHeroCard, uploadCardImage, removeCardImage } = sync
+  const collection = useMemo(
+    () => ({
+      cards: heroCards,
+      hint: heroCollectionHint(stats),
+      imageUrls: cardImages.urls,
+      onImageError: cardImages.onError,
+      actions: {
+        rename: renameHeroCard,
+        upload: uploadCardImage,
+        remove: removeCardImage,
+        cloudAvailable: Boolean(sync.db),
+      },
+    }),
+    [heroCards, stats, cardImages, renameHeroCard, uploadCardImage, removeCardImage, sync.db],
+  )
 
   const closeAddModal = useCallback(() => {
     setIsModalOpen(false)
@@ -327,6 +357,7 @@ function App() {
             badges={badges}
             photos={photos}
             refreshPhotoUrls={refreshUrls}
+            collection={collection}
           />
         )
       case 'settings':
@@ -381,6 +412,7 @@ function App() {
     changeTab,
     photos,
     refreshUrls,
+    collection,
   ])
 
   // Données locales affichées tout de suite ; écran de chargement seulement sans données locales (≤ 1,5 s).
@@ -388,6 +420,8 @@ function App() {
     return <LoadingScreen error={sync.error} onRetry={sync.reload} />
   }
 
+  // Célébrations (cartes puis badges) différées tant qu'un autre dialogue est ouvert.
+  const celebrationsHeld = blockingDialogOpen || isModalOpen || Boolean(photoFlow) || isPlanModalOpen
   const photoViewerPhoto = photoViewerItem ? sync.getPhotoForDate(photoViewerItem.date) : null
 
   return (
@@ -452,10 +486,9 @@ function App() {
         weight={photoViewerItem?.weight}
         unit={settings.unit}
       />
+      <CardRevealOverlay cards={celebrationsHeld ? [] : cardsToReveal} imageUrls={cardImages.urls} onDismiss={dismissCardReveal} />
       <CelebrationSheet
-        badges={
-          blockingDialogOpen || isModalOpen || photoFlow || isPlanModalOpen ? [] : toCelebrate
-        }
+        badges={celebrationsHeld || cardsToReveal.length ? [] : toCelebrate}
         onDismiss={dismissCelebration}
       />
       <WeightPlanModal

@@ -1,3 +1,4 @@
+import { isHeroCardId, normalizeHeroCardName } from './heroCards'
 import { normalizeMeasurement } from './measurements'
 import { normalizeWeighInSchedule } from './weighInSchedule'
 
@@ -26,6 +27,8 @@ export const defaultSettings = {
   restoredEntries: {},
   // Mensurations { [id]: relevé } ; suppressions via deletedEntries/restoredEntries (ids UUID partagés).
   measurements: {},
+  // Cartes de la collection { [cardId]: { name?, imagePath?, updatedAt } } : fusion carte par carte.
+  heroCards: {},
 }
 
 export const sortByDateDesc = (items) => [...items].sort((a, b) => (a.date < b.date ? 1 : -1))
@@ -45,6 +48,37 @@ export function normalizeMeasurements(raw) {
   return Object.fromEntries(records.map((record) => [record.id, record]))
 }
 
+function normalizeHeroCard(raw) {
+  if (!raw || typeof raw !== 'object' || !Number.isFinite(raw.updatedAt)) return null
+  const card = {}
+  const name = normalizeHeroCardName(raw.name)
+  if (name) card.name = name
+  if (typeof raw.imagePath === 'string' && raw.imagePath) card.imagePath = raw.imagePath
+  card.updatedAt = raw.updatedAt
+  return card
+}
+
+/** Table des cartes personnalisées : ids connus, champs valides, clés triées (JSON stable). */
+export function normalizeHeroCards(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
+  return Object.fromEntries(
+    Object.keys(raw)
+      .filter(isHeroCardId)
+      .sort()
+      .map((id) => [id, normalizeHeroCard(raw[id])])
+      .filter(([, card]) => card),
+  )
+}
+
+/** Union carte par carte : updatedAt le plus récent gagne (`b` à égalité). */
+export function mergeHeroCards(a, b) {
+  const result = { ...normalizeHeroCards(a) }
+  for (const [id, card] of Object.entries(normalizeHeroCards(b))) {
+    if (!result[id] || card.updatedAt >= result[id].updatedAt) result[id] = card
+  }
+  return normalizeHeroCards(result)
+}
+
 export function normalizeSettings(raw) {
   if (!raw || typeof raw !== 'object') {
     return {
@@ -52,6 +86,7 @@ export function normalizeSettings(raw) {
       deletedEntries: {},
       restoredEntries: {},
       measurements: {},
+      heroCards: {},
       weighInSchedule: normalizeWeighInSchedule(null, defaultSettings.reminderTime),
     }
   }
@@ -61,6 +96,7 @@ export function normalizeSettings(raw) {
     deletedEntries: normalizeTombstones(raw.deletedEntries),
     restoredEntries: normalizeTombstones(raw.restoredEntries),
     measurements: normalizeMeasurements(raw.measurements),
+    heroCards: normalizeHeroCards(raw.heroCards),
     weighInSchedule: normalizeWeighInSchedule(raw.weighInSchedule, raw.reminderTime),
   }
 }
@@ -164,7 +200,13 @@ export function mergeSettings(localSettings, cloudSettings, now = Date.now()) {
   if (!cloudSettings) return pruneMarkers(local, now)
   const cloud = normalizeSettings(cloudSettings)
   const markers = unionMarkers(local, cloud, now)
-  return { ...local, ...cloud, ...markers, measurements: unionMeasurements(cloud, local, markers) }
+  return {
+    ...local,
+    ...cloud,
+    ...markers,
+    measurements: unionMeasurements(cloud, local, markers),
+    heroCards: mergeHeroCards(cloud.heroCards, local.heroCards),
+  }
 }
 
 /**
@@ -198,6 +240,7 @@ export function mergeForSave(local, cloud, now = Date.now()) {
     ...localSettings,
     ...markers,
     measurements: unionMeasurements(cloudSettings, localSettings, markers),
+    heroCards: mergeHeroCards(cloudSettings.heroCards, localSettings.heroCards),
   }
   const entries = mergeEntries(cloud.entries ?? [], local.entries, settings.deletedEntries, settings.restoredEntries)
   return { entries, settings }

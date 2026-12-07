@@ -3,6 +3,7 @@ import { format } from 'date-fns'
 import { createSupabaseClient, isSupabaseConfigured, PHOTO_BUCKET } from '../lib/supabase'
 import { createSignedPhotoUrl, photoStoragePath } from '../utils/photo'
 import { listMeasurements, normalizeMeasurement } from '../utils/measurements'
+import { cardImagePath, normalizeHeroCardName } from '../utils/heroCards'
 import { convertSettingsUnit, convertWeightValue } from '../utils/units'
 import {
   defaultSettings,
@@ -37,6 +38,9 @@ const EMPTY_LOCAL_MAX_WAIT_MS = 1500
 export { defaultSettings }
 
 const photoUnavailableMessage = 'Photos indisponibles hors connexion au cloud.'
+export const cardImageUnavailableMessage = 'Les images des cartes nécessitent la connexion au cloud.'
+// Même chemin à chaque remplacement : cache court pour qu'une nouvelle image ne soit pas masquée.
+const CARD_IMAGE_CACHE_SECONDS = '60'
 
 function formatStorageError(error) {
   const message = error?.message ?? ''
@@ -825,7 +829,17 @@ function useSync(userId) {
       await deleteAllPhotosFromSupabase(db, userId, currentPhotos)
     }
 
+    const cardPaths = Object.values(settingsRef.current.heroCards ?? {})
+      .map((card) => card.imagePath)
+      .filter(Boolean)
+    if (db && cardPaths.length) {
+      await db.storage.from(PHOTO_BUCKET).remove(cardPaths)
+    }
+
     commitPhotos({})
+    // Cartes : remises à zéro avec un horodatage récent (sinon la fusion ramènerait celles du cloud).
+    const now = Date.now()
+    const resetCards = Object.fromEntries(Object.keys(settingsRef.current.heroCards ?? {}).map((id) => [id, { updatedAt: now }]))
     // Réglages par défaut, mais on garde les marqueurs de synchro (sinon les suppressions seraient perdues).
     await persist(
       [],
@@ -833,6 +847,7 @@ function useSync(userId) {
         ...defaultSettings,
         deletedEntries: settingsRef.current.deletedEntries,
         restoredEntries: settingsRef.current.restoredEntries,
+        heroCards: resetCards,
       },
       {},
     )
@@ -872,6 +887,107 @@ function useSync(userId) {
   const refreshPhotoUrls = useCallback(() => refreshFlightRef.current(), [])
 
   const getPhotoForDate = useCallback((date) => photosByDate[date] ?? null, [photosByDate])
+
+  // --- Cartes de la collection (settings.heroCards + images dans le bucket des photos) ---
+  // URLs signées { [cardId]: { key, url } } ; key = chemin + updatedAt (nouvelle image = nouvelle URL).
+  const [cardImageUrls, setCardImageUrls] = useState({})
+  const cardUrlsRef = useRef(cardImageUrls)
+  const cardSignSeqRef = useRef(0)
+  const signCardUrls = useCallback(
+    async ({ force = false } = {}) => {
+      const cards = settingsRef.current.heroCards ?? {}
+      if (!db) return cardUrlsRef.current
+      const seq = ++cardSignSeqRef.current
+      const next = {}
+      await Promise.all(
+        Object.entries(cards).map(async ([id, card]) => {
+          if (!card.imagePath) return
+          const key = `${card.imagePath}|${card.updatedAt}`
+          const known = cardUrlsRef.current[id]
+          if (!force && known?.key === key && known.url) {
+            next[id] = known
+            return
+          }
+          try {
+            next[id] = { key, url: await createSignedPhotoUrl(db, card.imagePath) }
+          } catch {
+            next[id] = { key, url: null }
+          }
+        }),
+      )
+      // Une signature plus récente a été lancée entre-temps : elle fait foi.
+      if (seq !== cardSignSeqRef.current) return cardUrlsRef.current
+      cardUrlsRef.current = next
+      setCardImageUrls(next)
+      return next
+    },
+    [db],
+  )
+  useEffect(() => {
+    if (!db) return
+    signCardUrls()
+  }, [db, settings.heroCards, signCardUrls])
+
+  // Re-signature (URL expirée) : appels concurrents mutualisés, comme pour les photos.
+  const cardRefreshFlightRef = useRef(null)
+  useEffect(() => {
+    cardRefreshFlightRef.current = createSingleFlight(() => signCardUrls({ force: true }))
+  }, [signCardUrls])
+  const refreshCardImageUrls = useCallback(() => cardRefreshFlightRef.current?.() ?? Promise.resolve({}), [])
+
+  const patchHeroCard = useCallback(
+    (cardId, patch) => {
+      const current = settingsRef.current
+      const existing = current.heroCards?.[cardId] ?? {}
+      const record = { ...existing, ...patch, updatedAt: Math.max(Date.now(), (existing.updatedAt ?? 0) + 1) }
+      for (const [field, value] of Object.entries(record)) if (value == null || value === '') delete record[field]
+      // Appliqué localement tout de suite (persist est synchrone jusqu'à l'envoi) ; la synchro cloud
+      // suit en arrière-plan sans bloquer l'interface (ses échecs sont gérés par persist).
+      persist(entriesRef.current, { ...current, heroCards: { ...current.heroCards, [cardId]: record } })
+    },
+    [persist],
+  )
+
+  /** Nom personnalisé d'une carte ('' = nom par défaut). */
+  const renameHeroCard = useCallback(
+    async (cardId, name) => {
+      await loadGate.wait()
+      patchHeroCard(cardId, { name: normalizeHeroCardName(name) || null })
+    },
+    [patchHeroCard, loadGate],
+  )
+
+  /** Envoie l'image (WebP 3:4) d'une carte dans `${userId}/cards/${cardId}.webp`. */
+  const uploadCardImage = useCallback(
+    async (cardId, blob) => {
+      if (!userId || !cardId || !blob) return
+      if (!db) throw new Error(cardImageUnavailableMessage)
+      await loadGate.wait()
+      const storagePath = cardImagePath(userId, cardId)
+      const { error: uploadError } = await db.storage.from(PHOTO_BUCKET).upload(storagePath, blob, {
+        upsert: true,
+        contentType: 'image/webp',
+        cacheControl: CARD_IMAGE_CACHE_SECONDS,
+      })
+      if (uploadError) throw new Error(formatStorageError(uploadError))
+      patchHeroCard(cardId, { imagePath: storagePath })
+    },
+    [userId, db, patchHeroCard, loadGate],
+  )
+
+  const removeCardImage = useCallback(
+    async (cardId) => {
+      if (!db) throw new Error(cardImageUnavailableMessage)
+      await loadGate.wait()
+      const path = settingsRef.current.heroCards?.[cardId]?.imagePath
+      if (path) {
+        const { error: storageError } = await db.storage.from(PHOTO_BUCKET).remove([path])
+        if (storageError) throw new Error(storageError.message || 'Impossible de retirer l’image.')
+      }
+      patchHeroCard(cardId, { imagePath: null })
+    },
+    [db, patchHeroCard, loadGate],
+  )
 
   const exportCSV = useCallback(() => {
     const lines = ['date,weight,note,createdAt']
@@ -961,6 +1077,11 @@ function useSync(userId) {
       saveMeasurement,
       deleteMeasurement,
       deleteMeasurements,
+      cardImageUrls,
+      refreshCardImageUrls,
+      renameHeroCard,
+      uploadCardImage,
+      removeCardImage,
     }),
     [
       entries,
@@ -995,6 +1116,11 @@ function useSync(userId) {
       saveMeasurement,
       deleteMeasurement,
       deleteMeasurements,
+      cardImageUrls,
+      refreshCardImageUrls,
+      renameHeroCard,
+      uploadCardImage,
+      removeCardImage,
     ],
   )
 }
