@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  latestZoneValues,
   MEASUREMENT_ZONES,
   formatCm,
   formatCmDelta,
@@ -88,5 +89,16 @@ describe('format', () => {
     expect(formatCmDelta(-6.5)).toBe('−6,5\u00a0cm')
     expect(formatCmDelta(1)).toBe('+1,0\u00a0cm')
     expect(formatCmDelta(null)).toBe('—')
+  })
+})
+
+describe('latestZoneValues', () => {
+  it('dernière valeur connue par zone', () => {
+    const list = [
+      { id: 'a', date: '2026-11-01', waist: 90, hips: 100 },
+      { id: 'b', date: '2026-11-15', waist: 88 },
+    ]
+    expect(latestZoneValues(list)).toEqual({ waist: 88, hips: 100 })
+    expect(latestZoneValues(null)).toEqual({})
   })
 })

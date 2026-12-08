@@ -1,5 +1,6 @@
 import { isHeroCardId, normalizeHeroCardName } from './heroCards'
 import { normalizeMeasurement } from './measurements'
+import { normalizeMeasurementSchedule } from './measurementSchedule'
 import { normalizeWeighInSchedule } from './weighInSchedule'
 
 export const TOMBSTONE_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000
@@ -27,6 +28,8 @@ export const defaultSettings = {
   restoredEntries: {},
   // Mensurations { [id]: relevé } ; suppressions via deletedEntries/restoredEntries (ids UUID partagés).
   measurements: {},
+  // Rythme des mensurations { everyWeeks, weekday, enabled } (cf. measurementSchedule.js), rappel dans l'app seulement.
+  measurementSchedule: normalizeMeasurementSchedule(null),
   // Cartes de la collection { [cardId]: { name?, imagePath?, updatedAt } } : fusion carte par carte.
   heroCards: {},
 }
@@ -88,6 +91,7 @@ export function normalizeSettings(raw) {
       measurements: {},
       heroCards: {},
       weighInSchedule: normalizeWeighInSchedule(null, defaultSettings.reminderTime),
+      measurementSchedule: normalizeMeasurementSchedule(null),
     }
   }
   return {
@@ -98,6 +102,7 @@ export function normalizeSettings(raw) {
     measurements: normalizeMeasurements(raw.measurements),
     heroCards: normalizeHeroCards(raw.heroCards),
     weighInSchedule: normalizeWeighInSchedule(raw.weighInSchedule, raw.reminderTime),
+    measurementSchedule: normalizeMeasurementSchedule(raw.measurementSchedule),
   }
 }
 

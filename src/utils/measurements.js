@@ -88,3 +88,12 @@ export function formatCmDelta(delta) {
   const sign = delta < 0 ? '−' : delta > 0 ? '+' : ''
   return `${sign}${formatCm(Math.abs(delta))}`
 }
+
+/** Dernière valeur connue de chaque zone (relevés chronologiques) : placeholders de la saisie. */
+export function latestZoneValues(list) {
+  const values = {}
+  for (const record of list ?? []) {
+    for (const key of ZONE_KEYS) if (hasValue(record, key)) values[key] = record[key]
+  }
+  return values
+}
