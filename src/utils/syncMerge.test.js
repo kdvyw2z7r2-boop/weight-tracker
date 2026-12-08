@@ -422,6 +422,21 @@ describe('weighInSchedule (rythme de pesée)', () => {
   })
 })
 
+describe('measurementSchedule (rythme des mensurations)', () => {
+  const schedule = { everyWeeks: 4, weekday: 0, enabled: false }
+  it('défaut additif : toutes les 2 semaines, lundi, activé', () => {
+    const fallback = { everyWeeks: 2, weekday: 1, enabled: true }
+    expect(normalizeSettings(null).measurementSchedule).toEqual(fallback)
+    expect(normalizeSettings({ unit: 'kg' }).measurementSchedule).toEqual(fallback)
+    expect(normalizeSettings({ measurementSchedule: { everyWeeks: 3 } }).measurementSchedule).toEqual(fallback)
+  })
+  it('survit au chargement (cloud) et à la sauvegarde (local)', () => {
+    expect(mergeSettings({}, { measurementSchedule: schedule }, 0).measurementSchedule).toEqual(schedule)
+    const saved = mergeForSave({ entries: [], settings: { measurementSchedule: schedule } }, { entries: [], settings: {} }, 0)
+    expect(saved.settings.measurementSchedule).toEqual(schedule)
+  })
+})
+
 describe('une pesée par jour', () => {
   const list = [
     { id: 'a', date: '2026-12-07', weight: 80, note: 'matin', createdAt: 10 },
