@@ -17,6 +17,38 @@ function parseDraft(text) {
   return value == null ? 'invalid' : roundToDecimals(value, 1)
 }
 
+const TIPS = [
+  ['Taille', 'au niveau du nombril'],
+  ['Hanches', 'au plus large'],
+  ['Bras et cuisse', 'à mi-longueur'],
+  ['Cou', 'sous la pomme d’Adam'],
+  ['Poitrine', 'au niveau des mamelons'],
+]
+
+/** Conseils de mesure, repliés par défaut. */
+function MeasuringTips() {
+  return (
+    <details className="group glass-sm px-3">
+      <summary className="press-button flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-[15px] font-semibold text-text-primary focus-visible:outline-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
+        Comment bien mesurer
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-text-secondary transition-transform duration-200 group-open:rotate-90">
+          <path d="M9 5l7 7-7 7" />
+        </svg>
+      </summary>
+      <div className="space-y-2 pb-3 text-[13px] leading-relaxed text-text-secondary">
+        <p>Toujours le même jour, le matin à jeun. Ruban à plat, sans serrer.</p>
+        <ul className="space-y-1">
+          {TIPS.map(([zone, where]) => (
+            <li key={zone}>
+              <span className="font-semibold text-text-primary">{zone}</span> : {where}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </details>
+  )
+}
+
 /** Saisie d'un relevé : date + 6 zones optionnelles (au moins une), placeholder = dernière valeur. */
 function MeasurementSheet({ open, record, lastValues, onSave, onClose }) {
   const [date, setDate] = useState(record?.date ?? todayIso())
@@ -63,6 +95,7 @@ function MeasurementSheet({ open, record, lastValues, onSave, onClose }) {
       initialFocusRef={dateRef}
     >
       <form onSubmit={submit} className="mt-4 space-y-4" noValidate>
+        <MeasuringTips />
         <div>
           <label htmlFor={`${baseId}-date`} className="mb-2 block text-sm text-text-secondary">
             Date

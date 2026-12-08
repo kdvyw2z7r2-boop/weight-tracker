@@ -10,9 +10,11 @@ import {
   MEASUREMENT_ZONES,
   formatCm,
   formatCmDelta,
+  latestZoneValues,
   measurementProgress,
   seriesForZone,
 } from '../../utils/measurements'
+import { describeNextMeasurement, nextMeasurement } from '../../utils/measurementSchedule'
 
 const UNDO_DELAY_MS = 5000
 
@@ -45,35 +47,34 @@ const toneFor = (direction) => (delta) => {
 }
 
 /** Section « Mensurations » (Progrès) : cumul depuis le départ, mini-courbes, relevés, saisie. */
-function MeasurementsCard({ measurements, challengeStartDate, direction = null, onSave, onDeleteMany }) {
+function MeasurementsCard({ measurements, challengeStartDate, schedule = null, direction = null, onSave, onDeleteMany }) {
   const { show, dismiss } = useToast()
   const [sheet, setSheet] = useState(null)
   const [showList, setShowList] = useState(false)
-  const { pendingIds, schedule, undo } = usePendingDelete(onDeleteMany, UNDO_DELAY_MS, dismiss)
+  const { pendingIds, schedule: scheduleDelete, undo } = usePendingDelete(onDeleteMany, UNDO_DELAY_MS, dismiss)
 
   const visible = useMemo(() => measurements.filter((record) => !pendingIds.has(record.id)), [measurements, pendingIds])
   const progress = useMemo(() => measurementProgress(visible, challengeStartDate), [visible, challengeStartDate])
   const latest = visible[visible.length - 1] ?? null
-  const lastValues = useMemo(() => {
-    const values = {}
-    for (const record of visible) {
-      for (const { key } of MEASUREMENT_ZONES) if (record[key] != null) values[key] = record[key]
-    }
-    return values
-  }, [visible])
+  const lastValues = useMemo(() => latestZoneValues(visible), [visible])
+  const next = useMemo(
+    // L'échéance s'affiche ici même si le rappel dans l'app est coupé (il ne pilote que la carte d'accueil).
+    () => nextMeasurement({ schedule: { ...schedule, enabled: true }, measurements: visible, challengeStartDate }),
+    [schedule, visible, challengeStartDate],
+  )
 
   const openAdd = useCallback(() => setSheet({ record: null }), [])
   const closeSheet = useCallback(() => setSheet(null), [])
 
   const handleDelete = useCallback(
     (record) => {
-      schedule(record.id)
+      scheduleDelete(record.id)
       show('Relevé supprimé', {
         duration: UNDO_DELAY_MS,
         action: { label: 'Annuler', onClick: () => undo(record.id) },
       })
     },
-    [schedule, show, undo],
+    [scheduleDelete, show, undo],
   )
 
   const deltaTone = toneFor(direction)
@@ -89,6 +90,14 @@ function MeasurementsCard({ measurements, challengeStartDate, direction = null, 
           <p className="mt-0.5 text-[12px] text-text-secondary">
             {latest ? `Dernier relevé : ${formatDateEntry(latest.date)}` : 'Taille, hanches, poitrine, bras, cuisse, cou'}
           </p>
+          {next ? (
+            <p className="mt-0.5 text-[12px] text-text-secondary" data-testid="next-measurement">
+              Prochain relevé :{' '}
+              <span className={`font-semibold ${next.status === 'overdue' ? 'text-danger-text' : next.status === 'due' ? 'text-accent-text' : 'text-text-primary'}`}>
+                {describeNextMeasurement(next)}
+              </span>
+            </p>
+          ) : null}
         </div>
       </div>
 

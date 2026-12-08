@@ -4,6 +4,7 @@ import ConfirmSheet from '../components/ConfirmSheet'
 import ExportButton from '../components/ExportButton'
 import GlassButton from '../components/ui/GlassButton'
 import GlassCard from '../components/ui/GlassCard'
+import MeasurementScheduleSection from '../components/settings/MeasurementScheduleSection'
 import ChallengePlanSection from '../components/settings/ChallengePlanSection'
 import ProfileSection from '../components/settings/ProfileSection'
 import SettingsSection from '../components/settings/SettingsSection'
@@ -94,7 +95,9 @@ function SettingsScreen({ entriesApi, settings, stats, updateSettings, onGoToPla
         onTestPush={onTestPush}
       />
 
-      <SettingsSection title="Données" stagger={4}>
+      <MeasurementScheduleSection settings={settings} updateSettings={updateSettings} />
+
+      <SettingsSection title="Données" stagger={5}>
         <GlassCard className="divide-y divide-white/10 overflow-hidden">
           <ExportButton onExport={entriesApi.exportCSV} label="Exporter en CSV" />
           <ExportButton onExport={() => entriesApi.exportJSON(settings)} label="Exporter en JSON" />

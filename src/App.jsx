@@ -380,6 +380,7 @@ function App() {
             onAdd={() => openAddModal()}
             onGoToPlan={goToPlan}
             reviewData={{ photosByDate: sync.photosByDate, measurements: sync.measurements, badges, userId }}
+            onSaveMeasurement={sync.saveMeasurement}
           />
         )
     }

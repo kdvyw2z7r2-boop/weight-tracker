@@ -166,6 +166,7 @@ function ProgressScreen({
         <MeasurementsCard
           measurements={measurements}
           challengeStartDate={settings.challengeStartDate}
+          schedule={settings.measurementSchedule}
           direction={stats.goal?.direction ?? null}
           onSave={onSaveMeasurement}
           onDeleteMany={onDeleteMeasurements}

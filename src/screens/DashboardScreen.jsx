@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import GlassCard from '../components/ui/GlassCard'
 import WeightChart from '../components/WeightChart'
 import NextWeighInCard from '../components/NextWeighInCard'
+import MeasurementReminderCard from '../components/measurements/MeasurementReminderCard'
 import WeeklyReviewCard from '../components/review/WeeklyReviewCard'
 import CardTitle from '../components/dashboard/CardTitle'
 import FirstTrendCard from '../components/dashboard/FirstTrendCard'
@@ -23,11 +24,12 @@ function ScaleIcon() {
 
 /**
  * Accueil : 1) dernière pesée + tendance + écart depuis le départ ; 2) prochaine pesée ;
- * 3) progression vers l'objectif ; 4) graphique (tendance + pesées) ; 5) bilan de la semaine.
+ * 2 bis) rappel « Mensurations » si un relevé est dû ; 3) progression vers l'objectif ;
+ * 4) graphique (tendance + pesées) ; 5) bilan de la semaine.
  * Une seule pesée dans le défi : carte « Ta tendance apparaîtra après ta 2ᵉ pesée » au lieu du graphique
  * et de la progression (le jour de la pesée reste dans « Prochaine pesée »).
  */
-function DashboardScreen({ entries, settings, stats, onAdd, onGoToPlan, reviewData = null }) {
+function DashboardScreen({ entries, settings, stats, onAdd, onGoToPlan, reviewData = null, onSaveMeasurement = null }) {
   const weightPlan = useMemo(() => {
     if (!settings.weeklyPace) return null
     const anchor = resolvePlanAnchor(settings, entries)
@@ -65,6 +67,16 @@ function DashboardScreen({ entries, settings, stats, onAdd, onGoToPlan, reviewDa
       )}
 
       <NextWeighInCard entries={entries} settings={settings} onAdd={onAdd} className="animate-fade-up animate-stagger-1" />
+
+      {onSaveMeasurement ? (
+        <MeasurementReminderCard
+          measurements={reviewData?.measurements ?? []}
+          settings={settings}
+          userId={reviewData?.userId ?? null}
+          onSave={onSaveMeasurement}
+          className="animate-fade-up animate-stagger-1"
+        />
+      ) : null}
 
       {hasEntries && !hasTrend ? (
         <FirstTrendCard stats={stats} settings={settings} className="animate-fade-up animate-stagger-2" />

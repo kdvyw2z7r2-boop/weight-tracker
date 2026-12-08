@@ -32,6 +32,7 @@ function SegmentedControl({ options, value, onChange, ariaLabel, className = '' 
             type="button"
             role="radio"
             aria-checked={checked}
+            aria-label={option.ariaLabel}
             tabIndex={index === tabStop ? 0 : -1}
             onClick={() => {
               if (!checked) onChange(option.value)
