@@ -26,14 +26,52 @@ const PATHS = {
       <path d="M7 8v3M11 8v4M15 8v3M19 8v2" />
     </>
   ),
+  flag: (
+    <>
+      <path d="M6 21V4" />
+      <path d="M6 4h11l-2 4 2 4H6" />
+    </>
+  ),
+  shield: (
+    <>
+      <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" />
+      <path d="M9 12l2 2 4-4" />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M12 8v4l3 2" />
+    </>
+  ),
+  bolt: <path d="M13 3L5 14h6l-1 7 8-11h-6z" />,
+  calendar: (
+    <>
+      <rect x="4" y="5" width="16" height="15" rx="3" />
+      <path d="M4 10h16M9 3v4M15 3v4" />
+      <path d="M9.5 15l1.8 1.8 3.2-3.3" />
+    </>
+  ),
+  trend: (
+    <>
+      <path d="M4 6l5 6 4-3 7 8" />
+      <path d="M4 20h16" />
+    </>
+  ),
+  rebound: (
+    <>
+      <path d="M4 8c3 0 4 7 8 7s5-5 8-5" />
+      <path d="M17 7l3 3-3 3" />
+    </>
+  ),
 }
 
 const CATEGORY_TONE = {
-  loss: 'text-accent',
-  goal: 'text-goal',
-  streak: 'text-streak',
-  photos: 'text-plan',
-  cm: 'text-good',
+  path: 'text-goal',
+  plan: 'text-plan',
+  regularity: 'text-streak',
+  constancy: 'text-accent',
+  media: 'text-good',
 }
 
 /** Médaillon d'un badge : icône SVG au trait ; grisé quand il n'est pas obtenu. */

@@ -103,7 +103,7 @@ describe('computeMonthlyReport', () => {
       { date: '2026-11-29', url: 'w' },
     ]
     const badges = [
-      { id: 'loss-1', earned: true, earnedAt: '2026-11-18' },
+      { id: 'path-first', earned: true, earnedAt: '2026-11-18' },
       { id: 'loss-3', earned: true, earnedAt: '2026-12-02' },
       { id: 'loss-5', earned: false, earnedAt: null },
     ]
@@ -113,7 +113,7 @@ describe('computeMonthlyReport', () => {
       { key: 'arm', label: 'Bras', delta: 0.5 },
     ])
     expect(r.measurements.total).toBe(-2.5)
-    expect(r.badges.map((b) => b.id)).toEqual(['loss-1'])
+    expect(r.badges.map((b) => b.id)).toEqual(['path-first'])
     expect(r.photoPair.before.date).toBe('2026-11-10')
     expect(r.photoPair.after.date).toBe('2026-11-29')
 
