@@ -2,7 +2,14 @@ import { useState } from 'react'
 import GlassSheet from '../feature/GlassSheet'
 import BadgeIcon from './BadgeIcon'
 import BadgeDetailSheet from './BadgeDetailSheet'
-import { badgeProgressRatio, formatBadgeProgress, formatBadgeRemaining, nextBadges } from '../../utils/badges'
+import {
+  badgeProgressRatio,
+  badgesHint,
+  formatBadgeProgress,
+  formatBadgeRemaining,
+  groupBadges,
+  nextBadges,
+} from '../../utils/badges'
 import { formatDateCompact } from '../../utils/locale'
 
 function BadgeTile({ badge, onOpen, showBar = false }) {
@@ -39,7 +46,7 @@ function BadgeTile({ badge, onOpen, showBar = false }) {
 
 /**
  * Accès compact aux badges (sous la Collection) : une rangée « Badges x/y › » qui ouvre la grille
- * complète, puis le détail d'un badge.
+ * complète, groupée par section (Chemin, Plan…), puis le détail d'un badge.
  */
 function BadgesLink({ badges }) {
   const [selectedId, setSelectedId] = useState(null)
@@ -48,6 +55,8 @@ function BadgesLink({ badges }) {
   const shown = badges.filter((badge) => badge.relevant !== false)
   const earnedCount = shown.filter((badge) => badge.earned).length
   const next = nextBadges(shown, 1)[0] ?? null
+  const groups = groupBadges(shown)
+  const hint = badgesHint(badges)
 
   return (
     <>
@@ -57,7 +66,7 @@ function BadgesLink({ badges }) {
         aria-haspopup="dialog"
         className="glass press-card flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
-        <BadgeIcon icon={next?.icon ?? 'target'} category={next?.category ?? 'goal'} earned size={40} />
+        <BadgeIcon icon={next?.icon ?? 'target'} category={next?.category ?? 'path'} earned size={40} />
         <span className="min-w-0 flex-1">
           <span className="block text-[17px] font-bold text-text-primary">Badges</span>
           <span className="block truncate text-[13px] text-text-secondary">
@@ -77,11 +86,19 @@ function BadgesLink({ badges }) {
         title="Tous les badges"
         subtitle={`${earnedCount} sur ${shown.length} débloqués`}
       >
-        <ul className="mt-4 grid grid-cols-3 gap-2">
-          {shown.map((badge) => (
-            <BadgeTile key={badge.id} badge={badge} onOpen={setSelectedId} />
-          ))}
-        </ul>
+        {hint ? <p className="glass-sm mt-4 px-3 py-2.5 text-[13px] leading-snug text-text-secondary">{hint}</p> : null}
+        {groups.map((group) => (
+          <section key={group.key} aria-labelledby={`badges-section-${group.key}`} className="mt-5 first-of-type:mt-4">
+            <h3 id={`badges-section-${group.key}`} className="section-label">
+              {group.label}
+            </h3>
+            <ul className="mt-2 grid grid-cols-3 gap-2">
+              {group.badges.map((badge) => (
+                <BadgeTile key={badge.id} badge={badge} onOpen={setSelectedId} />
+              ))}
+            </ul>
+          </section>
+        ))}
       </GlassSheet>
       <BadgeDetailSheet badge={selected} onClose={() => setSelectedId(null)} />
     </>

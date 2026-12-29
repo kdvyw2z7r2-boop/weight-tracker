@@ -99,7 +99,7 @@ describe('weeklyReview', () => {
       '2026-11-26': { storagePath: 'c', url: 'u2' },
     }
     const badges = [
-      { id: 'loss-1', earned: true, earnedAt: '2026-11-25' },
+      { id: 'path-first', earned: true, earnedAt: '2026-11-25' },
       { id: 'loss-3', earned: true, earnedAt: '2026-11-10' },
       { id: 'loss-5', earned: false, earnedAt: null },
     ]
@@ -109,7 +109,7 @@ describe('weeklyReview', () => {
     ]
     const review = weeklyReview({ entries: [], settings, photos, badges, measurements, weekStart: '2026-11-23' })
     expect(review.photo).toEqual({ date: '2026-11-26', url: 'u2', storagePath: 'c' })
-    expect(review.badgesEarned.map((b) => b.id)).toEqual(['loss-1'])
+    expect(review.badgesEarned.map((b) => b.id)).toEqual(['path-first'])
     expect(review.measurementDelta).toEqual({ date: '2026-11-25', total: -1.5 })
   })
 

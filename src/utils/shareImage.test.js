@@ -61,7 +61,7 @@ describe('buildReportContent', () => {
     entriesCount: 9,
     bestStreak: 5,
     measurements: { zones: [], total: -2.5 },
-    badges: [{ id: 'loss-1' }],
+    badges: [{ id: 'path-first' }],
   }
   it('titre, chiffre clé coloré selon l’objectif, tuiles', () => {
     const content = buildReportContent(report, {

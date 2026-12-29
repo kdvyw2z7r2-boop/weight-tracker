@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import GlassSheet from '../feature/GlassSheet'
 import GlassButton from '../ui/GlassButton'
 import BadgeIcon from './BadgeIcon'
-import { badgeProgressRatio, formatBadgeProgress, formatBadgeRemaining } from '../../utils/badges'
+import { BADGE_SECTIONS, badgeProgressRatio, formatBadgeProgress, formatBadgeRemaining } from '../../utils/badges'
 import { formatDateEntry } from '../../utils/locale'
 
 /** Détail d'un badge : médaillon, comment l'obtenir, statut (date d'obtention ou progression + reste). */
@@ -14,12 +14,14 @@ function BadgeDetailSheet({ badge, onClose }) {
   if (badge && badge !== shown) setShown(badge)
   if (!shown) return null
   const ratio = shown.earned ? 1 : badgeProgressRatio(shown.progress)
+  const section = BADGE_SECTIONS.find((item) => item.key === shown.category)?.label ?? null
 
   return (
     <GlassSheet open={open} onClose={onClose} initialFocusRef={closeRef} labelledBy="badge-detail-title">
       <div className="flex flex-col items-center pt-2 text-center">
         <BadgeIcon icon={shown.icon} category={shown.category} earned={shown.earned} size={88} />
-        <h2 id="badge-detail-title" className="mt-4 text-[26px] font-bold tracking-[-0.02em] text-text-primary">
+        {section ? <p className="section-label mt-4">{section}</p> : null}
+        <h2 id="badge-detail-title" className={`${section ? 'mt-1' : 'mt-4'} text-[26px] font-bold tracking-[-0.02em] text-text-primary`}>
           {shown.title}
         </h2>
         <p
