@@ -159,7 +159,7 @@ function ChallengeChart({ stats, plan = null, today }) {
 
   return (
     <div>
-      <div className="h-52 w-full select-none" role="img" aria-label={ariaLabel}>
+      <div className="h-52 w-full select-none lg:h-80" role="img" aria-label={ariaLabel}>
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={model.points} margin={{ top: 12, right: 2, left: 2, bottom: 2 }}>
             <defs>

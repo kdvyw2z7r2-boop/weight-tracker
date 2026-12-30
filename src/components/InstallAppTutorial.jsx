@@ -1,6 +1,7 @@
 import { useCallback, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import useDialogBasics from '../hooks/useDialogBasics'
+import { getDeviceType } from '../utils/deviceType'
 
 const IOS_STEPS = [
   "Appuie sur le bouton Partager (l'icône carrée avec une flèche vers le haut en bas de l'écran).",
@@ -14,15 +15,17 @@ const ANDROID_STEPS = [
   "Valide en cliquant sur Ajouter.",
 ]
 
-function getDeviceType() {
-  const userAgent = navigator.userAgent || ''
-  const isIOS = /iPad|iPhone|iPod/.test(userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-  const isAndroid = /Android/i.test(userAgent)
+const MAC_SAFARI_STEPS = [
+  'Dans la barre des menus, ouvre Fichier puis Ajouter au Dock.',
+  'Clique sur Ajouter : l’app apparaît dans le Dock et le Launchpad.',
+]
 
-  if (isIOS) return 'ios'
-  if (isAndroid) return 'android'
-  return 'other'
-}
+const MAC_CHROME_STEPS = [
+  'Clique sur l’icône d’installation à droite de la barre d’adresse (ou menu ⋮ → Caster, enregistrer et partager → Installer la page en tant qu’application).',
+  'Clique sur Installer.',
+]
+
+const isStandalone = () => window.matchMedia?.('(display-mode: standalone)').matches ?? false
 
 function PhoneIcon() {
   return (
@@ -52,9 +55,12 @@ function TutorialSteps({ title, steps, note }) {
   )
 }
 
-function InstallAppTutorial({ leading = null }) {
+/** `variant="sidebar"` : bouton de la barre latérale (grand écran), masqué quand l'app est déjà installée. */
+function InstallAppTutorial({ leading = null, variant = 'header' }) {
   const [isOpen, setIsOpen] = useState(false)
   const deviceType = useMemo(() => getDeviceType(), [])
+  const isMac = deviceType === 'mac'
+  const isSidebar = variant === 'sidebar'
   const showIOS = deviceType === 'ios' || deviceType === 'other'
   const showAndroid = deviceType === 'android' || deviceType === 'other'
 
@@ -64,23 +70,25 @@ function InstallAppTutorial({ leading = null }) {
   const close = useCallback(() => setIsOpen(false), [])
   useDialogBasics({ open: isOpen, onClose: close, containerRef: sheetRef, initialFocusRef: closeRef })
 
+  if (isSidebar && isStandalone()) return null
+
   return (
     <>
-      <div className="mb-3 flex items-center justify-between gap-2">
+      <div className={isSidebar ? '' : 'mb-3 flex items-center justify-between gap-2 lg:hidden'}>
         {leading}
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="press-button glass-pill ml-auto flex h-11 shrink-0 items-center gap-2 px-4 text-[13px] font-medium text-text-secondary transition hover:text-text-primary"
+          className={`press-button glass-pill flex h-11 items-center gap-2 px-4 text-[13px] font-medium text-text-secondary transition hover:text-text-primary ${isSidebar ? 'w-full justify-center' : 'ml-auto shrink-0'}`}
         >
-          <PhoneIcon />
+          {isMac ? null : <PhoneIcon />}
           Installer l&apos;app
         </button>
       </div>
 
       {/* Portail : au-dessus de la barre d'onglets (hors du contexte d'empilement de <main>). */}
       {isOpen ? createPortal(
-        <div className="fixed inset-0 z-40 flex items-end justify-center">
+        <div className="fixed inset-0 z-40 flex items-end justify-center lg:items-center">
           <button
             type="button"
             tabIndex={-1}
@@ -93,15 +101,17 @@ function InstallAppTutorial({ leading = null }) {
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
-            className="glass-strong animate-modal-sheet relative w-full max-w-md !rounded-b-none px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-3"
+            className="glass-strong animate-modal-sheet relative w-full max-w-md !rounded-b-none px-5 lg:!rounded-b-[30px] pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-3"
           >
-            <div className="mx-auto mb-5 h-1.5 w-10 rounded-full bg-white/30" aria-hidden="true" />
+            <div className="mx-auto mb-5 h-1.5 w-10 rounded-full bg-white/30 lg:hidden" aria-hidden="true" />
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="section-label">Widget / PWA</p>
-                <h2 id={titleId} className="mt-1 text-[20px] font-semibold tracking-[-0.01em] text-text-primary">Ajouter à l&apos;écran d&apos;accueil</h2>
+                {isMac ? null : <p className="section-label">Widget / PWA</p>}
+                <h2 id={titleId} className="mt-1 text-[20px] font-semibold tracking-[-0.01em] text-text-primary">{isMac ? 'Ajouter au Dock' : "Ajouter à l'écran d'accueil"}</h2>
                 <p className="mt-2 text-[13px] leading-relaxed text-text-secondary">
-                  Installe l&apos;app sur ton téléphone pour l&apos;ouvrir comme une application, avec ton lien unique déjà configuré.
+                  {isMac
+                    ? 'Installe l’app sur ton Mac : elle s’ouvre dans sa propre fenêtre.'
+                    : "Installe l'app sur ton téléphone pour l'ouvrir comme une application, avec ton lien unique déjà configuré."}
                 </p>
               </div>
               <button
@@ -116,6 +126,16 @@ function InstallAppTutorial({ leading = null }) {
             </div>
 
             <div className="mt-5 max-h-[65vh] space-y-3 overflow-y-auto pr-1">
+              {isMac ? (
+                <>
+                  <TutorialSteps
+                    title="Mac · Safari"
+                    steps={MAC_SAFARI_STEPS}
+                    note="Si l’app s’ouvre sans tes pesées : copie ton code depuis cette page (Réglages → Compte), puis colle-le dans l’app installée, au même endroit."
+                  />
+                  <TutorialSteps title="Mac · Chrome" steps={MAC_CHROME_STEPS} />
+                </>
+              ) : null}
               {showIOS ? (
                 <TutorialSteps
                   title="iPhone · Safari"

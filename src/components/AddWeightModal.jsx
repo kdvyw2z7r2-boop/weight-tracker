@@ -213,12 +213,12 @@ function AddWeightModal({
 
   const displayPreview = photoPreview || existingPhotoUrl
   const showPhotoPanel = photoOpen || hasPendingImage
-  const transition = reducedMotion ? '' : 'transition-transform duration-[420ms] ease-[cubic-bezier(0.32,0.72,0,1)]'
+  const transition = reducedMotion ? '' : 'transition-[translate,opacity] duration-[420ms] ease-[cubic-bezier(0.32,0.72,0,1)]'
 
   // Portail : la fenêtre passe au-dessus de la barre d'onglets même ouverte depuis un écran (Journal).
   return createPortal(
     <>
-      <div className="fixed inset-0 z-50 flex items-end justify-center">
+      <div className="fixed inset-0 z-50 flex items-end justify-center lg:items-center">
         <button
           type="button"
           aria-label="Fermer"
@@ -234,11 +234,11 @@ function AddWeightModal({
           aria-labelledby={titleId}
           onSubmit={handleSubmit}
           noValidate
-          className={`glass-strong relative max-h-[94dvh] w-full max-w-md overflow-y-auto !rounded-b-none px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-3 ${transition} ${
-            visible ? 'translate-y-0' : 'translate-y-full'
+          className={`glass-strong relative max-h-[94dvh] w-full max-w-md overflow-y-auto !rounded-b-none px-5 lg:!rounded-b-[30px] pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-3 ${transition} ${
+            visible ? 'translate-y-0' : 'translate-y-full lg:translate-y-4 lg:opacity-0'
           }`}
         >
-          <div className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-track" aria-hidden="true" />
+          <div className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-track lg:hidden" aria-hidden="true" />
           <div className="flex items-center justify-between gap-2">
             <span className="w-11" aria-hidden="true" />
             <h2 id={titleId} className="text-center text-[17px] font-semibold text-text-primary">

@@ -34,7 +34,7 @@ export function ToastProvider({ children }) {
       {/* Marge droite = colonne du FAB (right 1.25rem + 56px + 12px d'écart) : le toast ne le recouvre jamais. */}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--nav-h)+12px)] z-[70] flex justify-center pl-4 pr-[calc(1.25rem+56px+12px)]"
+        className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--nav-h)+12px)] z-[70] flex justify-center pl-4 pr-[calc(1.25rem+56px+12px)] lg:bottom-6 lg:pl-60 lg:pr-0"
       >
         {toast ? (
           <div

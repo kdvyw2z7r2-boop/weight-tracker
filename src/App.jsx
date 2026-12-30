@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import BottomNav from './BottomNav'
+import Sidebar from './Sidebar'
+import { tabs } from './navTabs'
 import AddWeightModal from './components/AddWeightModal'
 import InstallAppTutorial from './components/InstallAppTutorial'
 import PageTransition from './components/PageTransition'
@@ -12,6 +14,7 @@ import CardRevealOverlay from './components/cards/CardRevealOverlay'
 import GlassButton from './components/ui/GlassButton'
 import useDailyReminder from './hooks/useDailyReminder'
 import usePushReminders from './hooks/usePushReminders'
+import useShortcuts from './hooks/useShortcuts'
 import useScrollDirection from './hooks/useScrollDirection'
 import useBadgeCelebration from './hooks/useBadgeCelebration'
 import useCardImages from './hooks/useCardImages'
@@ -187,6 +190,15 @@ function App() {
     setPhotoFocusDate(null)
   }, [])
 
+  useShortcuts({
+    enabled: sync.hasLoaded,
+    onAdd: () => openAddModal(),
+    onTab: (index) => {
+      changeTab(tabs[index].id)
+      window.scrollTo(0, 0)
+    },
+  })
+
   const goToPlan = useCallback(() => {
     changeTab('progress')
     setFocusPlan(true)
@@ -347,6 +359,7 @@ function App() {
             entries={sync.entries}
             settings={settings}
             stats={stats}
+            onAdd={openAddModal}
             onEditPlan={openPlanModal}
             focusPlan={focusPlan}
             onPlanFocused={clearPlanFocus}
@@ -426,8 +439,18 @@ function App() {
   const photoViewerPhoto = photoViewerItem ? sync.getPhotoForDate(photoViewerItem.date) : null
 
   return (
-    <div className="relative min-h-screen text-text-primary">
-      <main className="relative z-10 mx-auto w-full max-w-md px-4 pb-[calc(var(--nav-h)+56px+16px)] pt-4">
+    <div className="relative min-h-screen text-text-primary lg:pl-60">
+      <Sidebar
+        current={tab}
+        onChange={changeTab}
+        footer={
+          <>
+            <SyncStatusPill status={sync.syncStatus} />
+            <InstallAppTutorial variant="sidebar" />
+          </>
+        }
+      />
+      <main className="relative z-10 mx-auto w-full max-w-md px-4 pb-[calc(var(--nav-h)+56px+16px)] pt-4 lg:max-w-[1080px] lg:px-8 lg:pb-12 lg:pt-8">
         <InstallAppTutorial leading={tab === 'dashboard' ? <SyncStatusPill status={sync.syncStatus} /> : null} />
         {sync.error ? (
           <div className="mb-3 rounded-2xl border border-danger/20 bg-danger/10 px-4 py-3 text-[13px] leading-relaxed text-danger-text">
@@ -441,7 +464,7 @@ function App() {
         <button
           type="button"
           onClick={() => openAddModal()}
-          className="fab"
+          className="fab lg:!hidden"
           data-hidden={isScrollingDown}
           aria-label="Ajouter une pesée"
         >

@@ -183,7 +183,7 @@ function PhotoTimeline({ photos, pair, activeSlot, onSelect, onOptions, onRetryU
       ref={scrollerRef}
       role="group"
       aria-label="Frise des photos"
-      className="relative -mx-4 flex gap-4 overflow-x-auto px-4 pb-2 pt-1 [scrollbar-width:none]"
+      className="relative -mx-4 flex gap-4 overflow-x-auto px-4 pb-2 pt-1 [scrollbar-width:none] lg:[scrollbar-width:thin]"
     >
       {groups.map((group) => (
         <section key={group.monthKey} className="shrink-0" aria-label={formatMonthLong(group.monthKey)}>

@@ -134,53 +134,57 @@ function LogScreen({
           </p>
         </GlassCard>
       ) : (
-        <>
-          <RegularityCalendar
-            className="animate-fade-up animate-stagger-1"
-            entries={visibleEntries}
-            schedule={settings?.weighInSchedule}
-            photoDates={photoDates}
-            challengeStart={challengeStart}
-            onSelectEntry={scrollToEntry}
-            onAddForDate={(date) => onAdd(date)}
-          />
+        <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
+          <div className="lg:sticky lg:top-8">
+            <RegularityCalendar
+              className="animate-fade-up animate-stagger-1"
+              entries={visibleEntries}
+              schedule={settings?.weighInSchedule}
+              photoDates={photoDates}
+              challengeStart={challengeStart}
+              onSelectEntry={scrollToEntry}
+              onAddForDate={(date) => onAdd(date)}
+            />
+          </div>
 
-          {weeks.map((week) => (
-            <section key={week.weekStart} aria-label={week.label} className="animate-fade-up space-y-1.5">
-              <h2 className="section-label flex items-baseline justify-between px-2 tabular-nums">
-                <span>{week.label}</span>
-                {week.count > 1 ? <span>moy. {formatWeightWithUnit(week.avg, unit)}</span> : null}
-              </h2>
-              <GlassCard className="divide-y divide-white/8 overflow-hidden">
-                {week.items.map((item) =>
-                  item.type === 'challenge-start' ? (
-                    <div
-                      key={`start-${item.date}`}
-                      className="flex min-h-11 items-center gap-2 bg-accent/10 px-4 py-2 text-[13px] font-semibold text-accent-text"
-                    >
-                      <FlagIcon />
-                      Début du défi · {formatDateCompact(item.date)}
-                    </div>
-                  ) : (
-                    <EntryCard
-                      key={item.entry.id}
-                      entry={item.entry}
-                      delta={item.delta}
-                      isGood={stats?.isGood}
-                      unit={unit}
-                      hasPhoto={hasPhotoForDate?.(item.entry.date)}
-                      beforeChallenge={item.beforeChallenge}
-                      highlighted={highlighted === item.entry.date}
-                      onEdit={setEditing}
-                      onDelete={handleDelete}
-                      onPhotoPress={onPhotoPress}
-                    />
-                  ),
-                )}
-              </GlassCard>
-            </section>
-          ))}
-        </>
+          <div className="space-y-4">
+            {weeks.map((week) => (
+              <section key={week.weekStart} aria-label={week.label} className="animate-fade-up space-y-1.5">
+                <h2 className="section-label flex items-baseline justify-between px-2 tabular-nums">
+                  <span>{week.label}</span>
+                  {week.count > 1 ? <span>moy. {formatWeightWithUnit(week.avg, unit)}</span> : null}
+                </h2>
+                <GlassCard className="divide-y divide-white/8 overflow-hidden">
+                  {week.items.map((item) =>
+                    item.type === 'challenge-start' ? (
+                      <div
+                        key={`start-${item.date}`}
+                        className="flex min-h-11 items-center gap-2 bg-accent/10 px-4 py-2 text-[13px] font-semibold text-accent-text"
+                      >
+                        <FlagIcon />
+                        Début du défi · {formatDateCompact(item.date)}
+                      </div>
+                    ) : (
+                      <EntryCard
+                        key={item.entry.id}
+                        entry={item.entry}
+                        delta={item.delta}
+                        isGood={stats?.isGood}
+                        unit={unit}
+                        hasPhoto={hasPhotoForDate?.(item.entry.date)}
+                        beforeChallenge={item.beforeChallenge}
+                        highlighted={highlighted === item.entry.date}
+                        onEdit={setEditing}
+                        onDelete={handleDelete}
+                        onPhotoPress={onPhotoPress}
+                      />
+                    ),
+                  )}
+                </GlassCard>
+              </section>
+            ))}
+          </div>
+        </div>
       )}
 
       <AddWeightModal

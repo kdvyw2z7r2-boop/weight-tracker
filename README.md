@@ -33,6 +33,13 @@ Tables créées : `entries`, `user_settings`, `daily_photos` + bucket Storage `p
 
 https://weight-tracker-steel-eight.vercel.app
 
+## Sur Mac
+
+À partir de 1024 px de large, l'app passe en version grand écran (barre latérale, deux colonnes).
+
+- **Dock** : Safari → Fichier → Ajouter au Dock, ou l'icône d'installation de Chrome.
+- **Raccourcis** : `N` nouvelle pesée, `1` à `5` changer d'écran.
+
 ## Sécurité du lien
 
 Pas de compte utilisateur : le paramètre `?id=user_...` agit comme clé privée. Ne partage pas ton lien personnel.

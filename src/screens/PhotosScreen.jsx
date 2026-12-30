@@ -294,130 +294,135 @@ function PhotosScreen({
     <section className="space-y-3" aria-busy={refreshing}>
       <Header subtitle={photosSubtitle(photos)} />
 
-      {pair ? (
-        <GlassCard
-          className="mx-auto w-full p-2"
-          style={singleFrame ? COMPARER_STYLE.single : COMPARER_STYLE.side}
-        >
-          <PhotoComparer
-            before={pair.before}
-            after={pair.after}
-            mode={mode}
-            slots={slots}
-            onImageError={handleImageError}
-            onRetryUrl={refreshing ? undefined : onRefreshUrls}
-          />
-        </GlassCard>
-      ) : null}
-
-      {stats && pair?.after ? (
-        <p
-          className="text-center text-[17px] font-semibold tracking-[-0.01em] tabular-nums"
-          aria-live="polite"
-        >
-          <span className={statsTone}>{formatDelta(stats.delta, unit)}</span>
-          <span className="text-text-tertiary"> · </span>
-          <span className="text-text-primary">{formatDays(stats.days)}</span>
-        </p>
-      ) : null}
-
-      <div className={`flex items-center gap-2 ${photos.length < 2 ? "hidden" : ""}`}>
-        <div
-          className="flex min-w-0 flex-1 gap-1.5"
-          role="group"
-          aria-label="Raccourcis de comparaison"
-          aria-describedby={disabledReasons.length && photos.length >= 2 ? reasonId : undefined}
-        >
-          {visibleShortcuts.map((shortcut) => {
-            const enabled = shortcuts[shortcut.key];
-            const active = shortcut.key === activeShortcut;
-            return (
-              <button
-                key={shortcut.key}
-                type="button"
-                disabled={!enabled}
-                title={
-                  enabled
-                    ? shortcut.title
-                    : shortcutDisabledReason(photos, shortcut.key, ctx)
-                }
-                aria-label={shortcut.title}
-                aria-pressed={active}
-                onClick={() => applyShortcut(shortcut.key)}
-                className={`press-button glass-pill min-h-[44px] whitespace-nowrap px-3 text-[13px] font-semibold disabled:cursor-not-allowed disabled:opacity-45 ${
-                  active ? "glass-pill-active" : "text-text-secondary"
-                }`}
-              >
-                {shortcut.label}
-              </button>
-            );
-          })}
-        </div>
-        {pair?.after ? (
-          <CompareModeMenu
-            options={MODE_OPTIONS}
-            value={mode}
-            onChange={changeMode}
-          />
+      {/* Grand écran : comparateur à gauche, choix des photos et actions à droite. */}
+      <div className="space-y-3 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-6 lg:space-y-0">
+        {pair ? (
+          <GlassCard
+            className="mx-auto w-full p-2 lg:!max-w-full"
+            style={singleFrame ? COMPARER_STYLE.single : COMPARER_STYLE.side}
+          >
+            <PhotoComparer
+              before={pair.before}
+              after={pair.after}
+              mode={mode}
+              slots={slots}
+              onImageError={handleImageError}
+              onRetryUrl={refreshing ? undefined : onRefreshUrls}
+            />
+          </GlassCard>
         ) : null}
-      </div>
-      {disabledReasons.length && photos.length >= 2 ? (
-        <p id={reasonId} className="-mt-1 text-[12px] text-text-secondary">
-          {disabledReasons.join(" · ")}
-        </p>
-      ) : null}
 
-      <PhotoTimeline
-        photos={photos}
-        pair={pair}
-        activeSlot={showSlots ? activeSlot : "before"}
-        onSelect={handleSelect}
-        onOptions={setOptionsPhoto}
-        onRetryUrl={refreshing ? undefined : onRefreshUrls}
-        onImageError={handleImageError}
-      />
+        <div className="space-y-3 lg:space-y-5">
+          {stats && pair?.after ? (
+            <p
+              className="text-center text-[17px] font-semibold tracking-[-0.01em] tabular-nums"
+              aria-live="polite"
+            >
+              <span className={statsTone}>{formatDelta(stats.delta, unit)}</span>
+              <span className="text-text-tertiary"> · </span>
+              <span className="text-text-primary">{formatDays(stats.days)}</span>
+            </p>
+          ) : null}
 
-      <div className="space-y-2 pt-1">
-        <GlassButton
-          size="lg"
-          onClick={() =>
-            hasTodayPhoto ? onReplacePhoto?.(today) : onAddPhoto?.(today)
-          }
-          className="w-full"
-        >
-          {hasTodayPhoto ? "Remplacer la photo du jour" : "Photo du jour"}
-        </GlassButton>
-        {onShare || onPlay ? (
-          <div className="flex gap-2">
-            {onShare ? (
-              <GlassButton
-                variant="secondary"
-                onClick={() => onShare(pair, stats)}
-                disabled={!pair?.after || sharing}
-                aria-busy={sharing}
-                className="flex-1"
-              >
-                {sharing
-                  ? "Préparation…"
-                  : pair?.after &&
-                      sharePendingKey ===
-                        `${pair.before.date}|${pair.after.date}`
-                    ? "Envoyer l’image"
-                    : "Partager"}
-              </GlassButton>
-            ) : null}
-            {onPlay ? (
-              <GlassButton
-                variant="secondary"
-                onClick={() => onPlay()}
-                disabled={photos.length < 2}
-                className="flex-1"
-              >
-                {photos.length < 2 ? "Défilé · 2 photos min." : "Défilé"}
-              </GlassButton>
+          <div className={`flex items-center gap-2 ${photos.length < 2 ? "hidden" : ""}`}>
+            <div
+              className="flex min-w-0 flex-1 gap-1.5"
+              role="group"
+              aria-label="Raccourcis de comparaison"
+              aria-describedby={disabledReasons.length && photos.length >= 2 ? reasonId : undefined}
+            >
+              {visibleShortcuts.map((shortcut) => {
+                const enabled = shortcuts[shortcut.key];
+                const active = shortcut.key === activeShortcut;
+                return (
+                  <button
+                    key={shortcut.key}
+                    type="button"
+                    disabled={!enabled}
+                    title={
+                      enabled
+                        ? shortcut.title
+                        : shortcutDisabledReason(photos, shortcut.key, ctx)
+                    }
+                    aria-label={shortcut.title}
+                    aria-pressed={active}
+                    onClick={() => applyShortcut(shortcut.key)}
+                    className={`press-button glass-pill min-h-[44px] whitespace-nowrap px-3 text-[13px] font-semibold disabled:cursor-not-allowed disabled:opacity-45 ${
+                      active ? "glass-pill-active" : "text-text-secondary"
+                    }`}
+                  >
+                    {shortcut.label}
+                  </button>
+                );
+              })}
+            </div>
+            {pair?.after ? (
+              <CompareModeMenu
+                options={MODE_OPTIONS}
+                value={mode}
+                onChange={changeMode}
+              />
             ) : null}
           </div>
-        ) : null}
+          {disabledReasons.length && photos.length >= 2 ? (
+            <p id={reasonId} className="-mt-1 text-[12px] text-text-secondary">
+              {disabledReasons.join(" · ")}
+            </p>
+          ) : null}
+
+          <PhotoTimeline
+            photos={photos}
+            pair={pair}
+            activeSlot={showSlots ? activeSlot : "before"}
+            onSelect={handleSelect}
+            onOptions={setOptionsPhoto}
+            onRetryUrl={refreshing ? undefined : onRefreshUrls}
+            onImageError={handleImageError}
+          />
+
+          <div className="space-y-2 pt-1">
+            <GlassButton
+              size="lg"
+              onClick={() =>
+                hasTodayPhoto ? onReplacePhoto?.(today) : onAddPhoto?.(today)
+              }
+              className="w-full"
+            >
+              {hasTodayPhoto ? "Remplacer la photo du jour" : "Photo du jour"}
+            </GlassButton>
+            {onShare || onPlay ? (
+              <div className="flex gap-2">
+                {onShare ? (
+                  <GlassButton
+                    variant="secondary"
+                    onClick={() => onShare(pair, stats)}
+                    disabled={!pair?.after || sharing}
+                    aria-busy={sharing}
+                    className="flex-1"
+                  >
+                    {sharing
+                      ? "Préparation…"
+                      : pair?.after &&
+                          sharePendingKey ===
+                            `${pair.before.date}|${pair.after.date}`
+                        ? "Envoyer l’image"
+                        : "Partager"}
+                  </GlassButton>
+                ) : null}
+                {onPlay ? (
+                  <GlassButton
+                    variant="secondary"
+                    onClick={() => onPlay()}
+                    disabled={photos.length < 2}
+                    className="flex-1"
+                  >
+                    {photos.length < 2 ? "Défilé · 2 photos min." : "Défilé"}
+                  </GlassButton>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        </div>
       </div>
 
       {/* Portail : au-dessus de la barre de navigation (hors du contexte d'empilement de <main>). */}

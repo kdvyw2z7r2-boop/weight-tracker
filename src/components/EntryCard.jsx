@@ -17,9 +17,18 @@ function CameraIcon() {
   )
 }
 
+function TrashIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 7h16M9 7V4.5h6V7M6.5 7l.8 12.5h9.4L17.5 7M10 11v5M14 11v5" />
+    </svg>
+  )
+}
+
 /**
  * Ligne compacte du journal : date, note, poids, écart vs pesée précédente (couleur selon l'objectif,
  * neutre à 0,0). Toucher = modifier ; glisser à gauche ou appui long = révéler « Supprimer ».
+ * À la souris sur grand écran : une corbeille apparaît au survol de la ligne ou au focus clavier.
  */
 function EntryCard({
   entry,
@@ -103,7 +112,7 @@ function EntryCard({
   return (
     <div
       id={`entry-${entry.date}`}
-      className="relative scroll-mt-24 overflow-hidden"
+      className="group relative scroll-mt-24 overflow-hidden"
       onContextMenu={(event) => event.preventDefault()}
     >
       <div className="absolute inset-y-0 right-0 flex items-stretch" style={{ width: ACTION_WIDTH }} aria-hidden={!open}>
@@ -163,6 +172,15 @@ function EntryCard({
             <CameraIcon />
           </button>
         ) : null}
+        <button
+          type="button"
+          onClick={() => onDelete?.(entry.id)}
+          className="press-button -mr-2 hidden h-11 w-9 shrink-0 items-center justify-center rounded-lg text-danger-text opacity-0 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-accent group-hover:opacity-100 lg:pointer-fine:flex"
+          aria-label={`Supprimer la pesée du ${dayLabel}`}
+          title="Supprimer"
+        >
+          <TrashIcon />
+        </button>
       </div>
     </div>
   )

@@ -56,6 +56,11 @@ function subscribe(listener) {
   return () => listeners.delete(listener)
 }
 
+/** Vrai si un dialogue, célébration comprise, est ouvert. */
+export function isAnyDialogOpen() {
+  return stack.length > 0
+}
+
 function hasBlockingDialog() {
   return stack.some((entry) => entry.kind !== 'celebration')
 }
