@@ -324,9 +324,9 @@ function PhotosScreen({
             </p>
           ) : null}
 
-          <div className={`flex items-center gap-2 ${photos.length < 2 ? "hidden" : ""}`}>
+          <div className={`flex items-center gap-2 lg:flex-wrap lg:justify-between ${photos.length < 2 ? "hidden" : ""}`}>
             <div
-              className="flex min-w-0 flex-1 gap-1.5"
+              className="flex min-w-0 flex-1 gap-1.5 lg:flex-none"
               role="group"
               aria-label="Raccourcis de comparaison"
               aria-describedby={disabledReasons.length && photos.length >= 2 ? reasonId : undefined}
