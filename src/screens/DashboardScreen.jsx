@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import GlassButton from '../components/ui/GlassButton'
 import GlassCard from '../components/ui/GlassCard'
 import WeightChart from '../components/WeightChart'
 import NextWeighInCard from '../components/NextWeighInCard'
@@ -47,45 +48,57 @@ function DashboardScreen({ entries, settings, stats, onAdd, onGoToPlan, reviewDa
 
   return (
     <section className="space-y-3">
-      <header className="animate-fade-up">
-        <h1 className="screen-title">Mon poids</h1>
-        <p className="screen-subtitle first-letter:uppercase">{formatDateLong()}</p>
+      <header className="animate-fade-up flex items-center justify-between lg:pb-3">
+        <div>
+          <h1 className="screen-title">Mon poids</h1>
+          <p className="screen-subtitle first-letter:uppercase">{formatDateLong()}</p>
+        </div>
+        <div className="hidden lg:block">
+          <GlassButton onClick={onAdd} title="Raccourci : N">+ Ajouter</GlassButton>
+        </div>
       </header>
 
-      {hasEntries ? (
-        <MainWeightCard stats={stats} unit={settings.unit} className="animate-scale-in animate-stagger-1" />
-      ) : (
-        <GlassCard className="animate-fade-up animate-stagger-1 flex flex-col items-center px-5 py-10 text-center">
-          <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-accent/18 text-accent-text">
-            <ScaleIcon />
-          </div>
-          <p className="text-[17px] font-semibold text-text-primary">Commencez votre suivi</p>
-          <p className="mt-2 max-w-[260px] text-[14px] leading-relaxed text-text-secondary">
-            Enregistrez votre première pesée pour voir votre tendance et votre progression.
-          </p>
-        </GlassCard>
-      )}
+      {/* Grand écran : la dernière pesée à gauche, le suivi à droite. */}
+      <div className="space-y-3 lg:grid lg:grid-cols-2 lg:gap-4 lg:space-y-0">
+        {hasEntries ? (
+          <MainWeightCard stats={stats} unit={settings.unit} className="animate-scale-in animate-stagger-1" />
+        ) : (
+          <GlassCard className="animate-fade-up animate-stagger-1 flex flex-col items-center px-5 py-10 text-center">
+            <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-accent/18 text-accent-text">
+              <ScaleIcon />
+            </div>
+            <p className="text-[17px] font-semibold text-text-primary">Commencez votre suivi</p>
+            <p className="mt-2 max-w-[260px] text-[14px] leading-relaxed text-text-secondary">
+              Enregistrez votre première pesée pour voir votre tendance et votre progression.
+            </p>
+          </GlassCard>
+        )}
 
-      <NextWeighInCard entries={entries} settings={settings} onAdd={onAdd} className="animate-fade-up animate-stagger-1" />
+        <div className="space-y-3 lg:space-y-4">
+          <NextWeighInCard entries={entries} settings={settings} onAdd={onAdd} className="animate-fade-up animate-stagger-1" />
 
-      {onSaveMeasurement ? (
-        <MeasurementReminderCard
-          measurements={reviewData?.measurements ?? []}
-          settings={settings}
-          userId={reviewData?.userId ?? null}
-          onSave={onSaveMeasurement}
-          className="animate-fade-up animate-stagger-1"
-        />
-      ) : null}
+          {onSaveMeasurement ? (
+            <MeasurementReminderCard
+              measurements={reviewData?.measurements ?? []}
+              settings={settings}
+              userId={reviewData?.userId ?? null}
+              onSave={onSaveMeasurement}
+              className="animate-fade-up animate-stagger-1"
+            />
+          ) : null}
 
-      {hasEntries && !hasTrend ? (
-        <FirstTrendCard stats={stats} settings={settings} className="animate-fade-up animate-stagger-2" />
-      ) : null}
+          {hasEntries && !hasTrend ? (
+            <FirstTrendCard stats={stats} settings={settings} className="animate-fade-up animate-stagger-2" />
+          ) : null}
+
+          {hasTrend ? (
+            <GoalProgressCard stats={stats} unit={settings.unit} className="animate-fade-up animate-stagger-2" />
+          ) : null}
+        </div>
+      </div>
 
       {hasTrend ? (
         <>
-          <GoalProgressCard stats={stats} unit={settings.unit} className="animate-fade-up animate-stagger-2" />
-
           <GlassCard as="section" aria-labelledby="chart-title" className="animate-fade-up animate-stagger-3 p-5">
             <div className="mb-3 flex items-center justify-between gap-3">
               <div className="min-w-0">

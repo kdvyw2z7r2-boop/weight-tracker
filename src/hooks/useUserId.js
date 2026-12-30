@@ -3,6 +3,8 @@ import { useState } from 'react'
 const USER_ID_STORAGE_KEY = 'wt_user_id'
 const USER_ID_PATTERN = /^[a-zA-Z0-9_-]{3,128}$/
 
+const COOKIE_MAX_AGE_S = 400 * 24 * 3600
+
 export function isValidUserId(userId) {
   return USER_ID_PATTERN.test(userId)
 }
@@ -21,7 +23,25 @@ function readStoredUserId() {
   }
 }
 
+export function parseUserIdCookie(cookies) {
+  const value = String(cookies ?? '').match(/(?:^|;\s*)wt_user_id=([^;]*)/)?.[1]
+  return value && isValidUserId(value) ? value : null
+}
+
+/** Priorité : lien ?id=, puis stockage local, puis cookie. */
+export function pickUserId({ url, stored, cookie }) {
+  return [url, stored, cookie].find((candidate) => candidate && isValidUserId(candidate)) ?? null
+}
+
+// Safari copie les cookies, mais pas le localStorage, dans une app ajoutée au Dock : sans ce cookie,
+// elle s'ouvrirait sur un compte vide.
+function storeUserIdCookie(userId) {
+  const secure = window.location.protocol === 'https:' ? '; Secure' : ''
+  document.cookie = `${USER_ID_STORAGE_KEY}=${userId}; Path=/; Max-Age=${COOKIE_MAX_AGE_S}; SameSite=Strict${secure}`
+}
+
 function storeUserId(userId) {
+  storeUserIdCookie(userId)
   try {
     window.localStorage.setItem(USER_ID_STORAGE_KEY, userId)
   } catch {
@@ -40,16 +60,11 @@ function resolveUserId() {
 
   const url = new URL(window.location.href)
   const urlUserId = url.searchParams.get('id')?.trim()
-  const storedUserId = readStoredUserId()
-
-  if (urlUserId && isValidUserId(urlUserId)) {
-    storeUserId(urlUserId)
-    return urlUserId
-  }
-
-  const userId = storedUserId ?? createUserId()
+  const userId =
+    pickUserId({ url: urlUserId, stored: readStoredUserId(), cookie: parseUserIdCookie(document.cookie) }) ??
+    createUserId()
   storeUserId(userId)
-  replaceUrlUserId(userId)
+  if (userId !== urlUserId) replaceUrlUserId(userId)
   return userId
 }
 

@@ -1,0 +1,65 @@
+/** Écrans de l’app, dans l’ordre de navigation (barre d’onglets et barre latérale). */
+export const tabs = [
+  {
+    id: 'dashboard',
+    label: 'Poids',
+    icon: () => (
+      <svg viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth="1.75">
+        <rect x="3" y="10" width="18" height="10" rx="2" />
+        <path d="M8 10V7a4 4 0 0 1 8 0v3" strokeLinecap="round" />
+        <circle cx="12" cy="15" r="2" />
+      </svg>
+    ),
+  },
+  {
+    id: 'log',
+    label: 'Journal',
+    icon: () => (
+      <svg viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth="1.75">
+        <path d="M8 6h13M8 12h13M8 18h13" strokeLinecap="round" />
+        <circle cx="4" cy="6" r="1" fill="currentColor" stroke="none" />
+        <circle cx="4" cy="12" r="1" fill="currentColor" stroke="none" />
+        <circle cx="4" cy="18" r="1" fill="currentColor" stroke="none" />
+      </svg>
+    ),
+  },
+  {
+    id: 'photos',
+    label: 'Photos',
+    icon: () => (
+      <svg viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth="1.75">
+        <path
+          d="M4 8h3l1.5-2h7L17 8h3a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z"
+          strokeLinejoin="round"
+        />
+        <circle cx="12" cy="13" r="3.5" />
+      </svg>
+    ),
+  },
+  {
+    id: 'progress',
+    label: 'Progrès',
+    icon: () => (
+      <svg viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth="1.75">
+        <path d="M3 17l4-8 4 4 4-6 4 3" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="7" cy="9" r="1.5" fill="currentColor" stroke="none" />
+        <circle cx="11" cy="13" r="1.5" fill="currentColor" stroke="none" />
+        <circle cx="15" cy="7" r="1.5" fill="currentColor" stroke="none" />
+        <circle cx="19" cy="10" r="1.5" fill="currentColor" stroke="none" />
+      </svg>
+    ),
+  },
+  {
+    id: 'settings',
+    label: 'Réglages',
+    icon: () => (
+      <svg viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth="1.75">
+        <circle cx="12" cy="12" r="3" />
+        <path
+          d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"
+          strokeLinecap="round"
+        />
+      </svg>
+    ),
+  },
+]

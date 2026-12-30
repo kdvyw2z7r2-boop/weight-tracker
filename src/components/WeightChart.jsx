@@ -73,7 +73,7 @@ function WeightChart({ trend = [], targetWeight, unit = 'kg', plan = null }) {
 
       {model ? (
         <div
-          className="mt-3 h-52 w-full select-none"
+          className="mt-3 h-52 w-full lg:h-80 select-none"
           role="img"
           aria-label={`Courbe de tendance ${selected.caption} : ${formatWeightWithUnit(model.last.trend, unit)}`}
         >

@@ -63,6 +63,13 @@
   box-sizing: border-box;
 }
 
+/* Grand écran : les feuilles sont centrées, elles apparaissent sur place au lieu de monter du bas. */
+@media (min-width: 64rem) {
+  .animate-modal-sheet {
+    animation-name: modal-center-in;
+  }
+}
+
 /* Pas de zoom (pincement, double-tap) : l'app se comporte comme une app native. */
 html,
 body {
@@ -143,6 +150,17 @@ textarea {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes modal-center-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
@@ -706,6 +724,17 @@ textarea {
 
 .rail-scroll::-webkit-scrollbar {
   display: none;
+}
+
+/* À la souris : les rails restent défilables sans trackpad. */
+@media (min-width: 64rem) and (hover: hover) {
+  .rail-scroll {
+    scrollbar-width: thin;
+  }
+
+  .rail-scroll::-webkit-scrollbar {
+    display: revert;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

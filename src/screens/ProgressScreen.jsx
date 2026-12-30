@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react'
+import GlassButton from '../components/ui/GlassButton'
 import GlassCard from '../components/ui/GlassCard'
 import ChallengeChart from '../components/progress/ChallengeChart'
 import PlanCard from '../components/progress/PlanCard'
@@ -23,6 +24,7 @@ const ETA_COPY = {
 }
 
 function ProgressScreen({
+  onAdd,
   entries,
   settings,
   stats,
@@ -69,9 +71,14 @@ function ProgressScreen({
     : 'Ton défi commence à ta première pesée'
 
   const header = (
-    <div className="animate-fade-up">
-      <h2 className="screen-title">Progrès</h2>
-      <p className="screen-subtitle">{subtitle}</p>
+    <div className="animate-fade-up flex items-center justify-between lg:pb-2">
+      <div>
+        <h2 className="screen-title">Progrès</h2>
+        <p className="screen-subtitle">{subtitle}</p>
+      </div>
+      <div className="hidden lg:block">
+        <GlassButton onClick={() => onAdd?.()} title="Raccourci : N">+ Ajouter</GlassButton>
+      </div>
     </div>
   )
 
@@ -147,33 +154,38 @@ function ProgressScreen({
         )}
       </GlassCard>
 
-      <div id="plan-card" className="animate-fade-up animate-stagger-2 scroll-mt-4">
-        <PlanCard plan={plan} stats={stats} today={today} onEditPlan={onEditPlan} />
+      {/* Grand écran : plan puis mensurations à gauche, rapport du mois à droite sur toute la hauteur. */}
+      <div className="space-y-4 lg:grid lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-4 lg:space-y-0">
+        <div id="plan-card" className="animate-fade-up animate-stagger-2 scroll-mt-4">
+          <PlanCard plan={plan} stats={stats} today={today} onEditPlan={onEditPlan} />
+        </div>
+
+        <div className="animate-fade-up animate-stagger-3 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <MonthlyReportCard
+            stats={stats}
+            settings={settings}
+            measurements={measurements}
+            photos={photos}
+            badges={badges ?? []}
+            refreshUrls={refreshPhotoUrls}
+          />
+        </div>
+
+        <div className="space-y-4">
+          {onSaveMeasurement ? (
+            <MeasurementsCard
+              measurements={measurements}
+              challengeStartDate={settings.challengeStartDate}
+              schedule={settings.measurementSchedule}
+              direction={stats.goal?.direction ?? null}
+              onSave={onSaveMeasurement}
+              onDeleteMany={onDeleteMeasurements}
+            />
+          ) : null}
+
+          <BmiRow bmi={stats.bmi} profileComplete={stats.profileComplete} onOpenSettings={onOpenSettings} />
+        </div>
       </div>
-
-      <div className="animate-fade-up animate-stagger-3">
-        <MonthlyReportCard
-          stats={stats}
-          settings={settings}
-          measurements={measurements}
-          photos={photos}
-          badges={badges ?? []}
-          refreshUrls={refreshPhotoUrls}
-        />
-      </div>
-
-      {onSaveMeasurement ? (
-        <MeasurementsCard
-          measurements={measurements}
-          challengeStartDate={settings.challengeStartDate}
-          schedule={settings.measurementSchedule}
-          direction={stats.goal?.direction ?? null}
-          onSave={onSaveMeasurement}
-          onDeleteMany={onDeleteMeasurements}
-        />
-      ) : null}
-
-      <BmiRow bmi={stats.bmi} profileComplete={stats.profileComplete} onOpenSettings={onOpenSettings} />
 
       {collection || badges ? (
         <section aria-label="Récompenses" className="space-y-3 pt-2">

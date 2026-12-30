@@ -55,13 +55,13 @@ function WeightPlanModal({ isOpen, onClose, onSave, onRemove, startWeight, targe
   const pacePercent = ((pace - paceMin) / (paceMax - paceMin)) * 100
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-black/50 pt-[calc(0.5rem+env(safe-area-inset-top,0px))]">
+    <div className="fixed inset-0 z-40 flex flex-col bg-black/50 pt-[calc(0.5rem+env(safe-area-inset-top,0px))] lg:justify-center lg:p-6">
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="glass-strong animate-modal-sheet mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col !rounded-b-none"
+        className="glass-strong animate-modal-sheet mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col !rounded-b-none lg:max-w-xl lg:flex-initial lg:!rounded-b-[30px]"
       >
         <header className="flex items-center justify-between px-4 pb-2 pt-3">
           <button type="button" onClick={onClose} aria-label="Fermer" className="press-button glass-icon-btn text-lg">

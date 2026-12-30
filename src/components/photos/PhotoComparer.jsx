@@ -4,8 +4,8 @@ import { formatDateCompact } from '../../utils/locale'
 
 // Largeur plafonnée (hauteur max min(62vh,560px) x 9/16) : le cadre reste exactement 9:16.
 const FRAME =
-  'relative aspect-[9/16] w-full max-w-[min(34.875vh,315px)] justify-self-center mx-auto overflow-hidden rounded-[16px] bg-white/5'
-const MAX_H = 'max-h-[min(62vh,560px)]'
+  'relative aspect-[9/16] w-full max-w-[min(34.875vh,315px)] lg:max-w-[min(45vh,480px)] justify-self-center mx-auto overflow-hidden rounded-[16px] bg-white/5'
+const MAX_H = 'max-h-[min(62vh,560px)] lg:max-h-[min(80vh,854px)]'
 
 function PhotoImage({ photo, ...props }) {
   return <PhotoImageInner key={photo.url ?? ''} photo={photo} {...props} />
